@@ -221,7 +221,7 @@ The local Compose stack is also development-only: it publishes Postgres, unauthe
 
 ### F-11 — Medium: Kubernetes observability is not wired by the checked-in manifests
 
-The checked-in Kubernetes manifest set contains no Prometheus/Grafana/Loki/Tempo/Alloy/OTel Collector deployment. The common application configuration defaults OTLP to `localhost:4318` ([queueguard-observability.yml](../common/src/main/resources/queueguard-observability.yml#L36)); only Compose supplies the collector service URL ([docker-compose.yml](../docker-compose.yml#L23)). Consequently the repository's Kubernetes manifests do not provide the live scrape, log, or trace integration verified in the local Compose stack.
+The checked-in Kubernetes manifest set contains no Prometheus/Grafana/Loki/Tempo/Alloy/OTel Collector deployment. OTLP span export now requires an explicit `MANAGEMENT_OTLP_TRACING_ENDPOINT`; Kubernetes does not configure one, so it avoids attempts to reach `localhost:4318`. Consequently the repository's Kubernetes manifests do not provide the live scrape, log, or trace integration verified in the local Compose stack.
 
 ### F-12 — Medium: sliding-window hashes retain stale fields for active keys
 

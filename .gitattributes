@@ -1,0 +1,2 @@
+/scripts/build-images.sh text eol=lf
+/scripts/deploy-minikube.sh text eol=lf

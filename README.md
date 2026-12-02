@@ -2,7 +2,7 @@
 
 **An Intelligent and Fault-Tolerant Distributed Queue Management System with Concurrency Control and Adaptive Rate Limiting**
 
-Six Spring Boot microservices + PostgreSQL + Redis, deployable to Kubernetes. Built to handle many concurrent users — and to survive a deliberate single-IP attack.
+Seven Spring Boot microservices + PostgreSQL + Redis, deployable to Kubernetes. Built to handle many concurrent users — and to survive a deliberate single-IP attack.
 
 > 📄 **See [REPORT.md](REPORT.md)** for the full project report: abstract, architecture, *why microservices instead of monolithic/hybrid*, rate-limiting algorithm, security analysis and evaluation. See the [developer setup and API verification guide](docs/API_VERIFICATION_AND_PROJECT_SETUP.md) for source-verified routes, local credentials, and runtime checks. (A Word version `REPORT.docx` is generated next to it.)
 
@@ -11,12 +11,13 @@ Six Spring Boot microservices + PostgreSQL + Redis, deployable to Kubernetes. Bu
 ## Architecture at a glance
 
 ```
-clients ──► api-gateway ──┬──► auth-service      (auth_db)
-              │           ├──► queue-service     (queue_db + Redis)
-   rate limit │           ├──► worker-service    (worker_db)
-   JWT · CB   │           ├──► rate-limit-service(ratelimit_db + Redis)
-   audit      │           └──► monitor-service   (monitor_db)
-              └── monitor closes the adaptive loop ──► rate-limit-service
+clients ──► api-gateway ──┬──► auth-service             (auth_db)
+                         ├──► queue-service            (queue_db + Redis)
+                         ├──► worker-service            (worker_db)
+                         ├──► rate-limit-service        (ratelimit_db + Redis)
+                         ├──► monitor-service           (monitor_db)
+                         └──► queue-management-service   (qms_db)
+monitor-service ──► rate-limit-service (adaptive feedback)
 ```
 
 | Service | Port | What it does |
@@ -27,8 +28,9 @@ clients ──► api-gateway ──┬──► auth-service      (auth_db)
 | worker-service | 8083 | Semaphore-bounded consumers, crash-safe ack/nack |
 | rate-limit-service | 8084 | Redis-Lua token buckets, strikes, exponential IP bans, adaptive limits |
 | monitor-service | 8085 | Health + load score + live dashboard (open gateway URL in a browser) |
+| queue-management-service | 8086 | Tenant onboarding, organization membership, business queues, and event outbox |
 
-Every service has **its own PostgreSQL database** (database-per-service). Redis holds the fast paths: ready-sets and token buckets.
+Every service has **its own PostgreSQL database** (database-per-service). Redis holds the fast paths: ready-sets, token buckets, and QMS outbox events.
 
 ---
 
@@ -45,14 +47,24 @@ python3 scripts/attack_sim.py                 # single-IP attack -> throttled & 
 ## Deploy on Minikube (Kubernetes)
 
 ```bash
-minikube start --memory=4096 --cpus=4
-eval $(minikube docker-env)
-./scripts/build-images.sh          # builds all 6 images into minikube's docker
-./scripts/deploy-minikube.sh       # applies everything in k8s/
-minikube service api-gateway -n queueguard --url    # or: minikube tunnel
+minikube start --memory=8192 --cpus=4
+pwsh -File .\scripts\setup-local-secrets.ps1 -GenerateJwtSecret
+pwsh -File .\scripts\verify-developer-config.ps1
 ```
 
-Then run the same demo/attack scripts against the printed URL. Optional: `minikube addons enable ingress` and apply `k8s/20-ingress.yaml` for `http://queueguard.local`.
+Build and load all seven application images (run the build script in Git Bash/WSL):
+
+```bash
+./scripts/build-images.sh
+for image in queueguard/api-gateway:1.0.0 queueguard/auth-service:1.0.0 \
+  queueguard/queue-service:1.0.0 queueguard/worker-service:1.0.0 \
+  queueguard/rate-limit-service:1.0.0 queueguard/monitor-service:1.0.0 \
+  queueguard/queue-management-service:1.0.0; do minikube image load "$image"; done
+minikube addons enable ingress
+./scripts/deploy-minikube.sh
+```
+
+The deploy helper validates `.env`, enables the Ingress and metrics-server addons, creates runtime, per-key service-auth, and self-signed TLS Secrets, applies the Ingress and policies, and ensures all seven databases exist even on an already-initialized Postgres volume. Add the Minikube IP and `queueguard.local` to the Windows hosts file, then open `https://queueguard.local` (the generated lab certificate is self-signed). Follow the [Minikube rubric verification steps](docs/DEVELOPER_SETUP_AND_CONFIGURATION_GUIDE.md#kubernetesminikube-lab-deployment-and-rubric-checks) before the demonstration.
 
 ---
 
@@ -105,7 +117,7 @@ Response headers to show your examiner: `X-RateLimit-Limit`, `X-RateLimit-Remain
 | `RL_BAN_BASE_MINUTES` / `RL_BAN_MAX_MINUTES` | 1 / 60 | Exponential ban ladder |
 | `TRUST_PROXY_HEADERS` | false | Only enable behind a trusted L7 proxy |
 | `WORKER_MAX_CONCURRENCY` | 8 | Semaphore size per worker pod |
-| `JWT_SECRET` | (secret) | HS256 signing key |
+| `JWT_SECRET` | Kubernetes Secret | HS256 signing key |
 
 ## Tests & drills
 
@@ -115,4 +127,4 @@ Response headers to show your examiner: `X-RateLimit-Limit`, `X-RateLimit-Remain
 
 ## Local development without Docker
 
-Postgres + Redis on localhost (`deploy/db-init/init-databases.sql` creates the six DBs), then in each service dir: `mvn spring-boot:run` (Java 17, Maven 3.9+).
+Postgres + Redis on localhost (`deploy/db-init/init-databases.sql` creates the seven DBs), then in each service dir: `mvn spring-boot:run` (Java 17, Maven 3.9+).

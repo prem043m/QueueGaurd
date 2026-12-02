@@ -2,7 +2,7 @@
 
 ## Architecture
 
-QueueGuard services export Micrometer metrics from Spring Boot Actuator. Prometheus scrapes each service's dedicated management port directly; traces use Micrometer Tracing with the OpenTelemetry bridge and are exported over OTLP through the OpenTelemetry Collector to Tempo. Services write structured JSON to stdout, Grafana Alloy reads Docker container logs, and Loki stores them. Grafana provisions Prometheus, Tempo, Loki, and the version-controlled dashboards.
+QueueGuard services export Micrometer metrics from Spring Boot Actuator. Prometheus scrapes each service's dedicated management port directly; traces use Micrometer Tracing with the OpenTelemetry bridge and are exported over OTLP through the OpenTelemetry Collector to Tempo when an OTLP tracing endpoint is explicitly configured. Services write structured JSON to stdout, Grafana Alloy reads Docker container logs, and Loki stores them. Grafana provisions Prometheus, Tempo, Loki, and the version-controlled dashboards.
 
 The existing `monitor-service` remains responsible for its service probes, load feedback, and dashboard. It is not replaced by Prometheus or Grafana.
 
@@ -84,7 +84,7 @@ The observability services use a Compose profile so the original stack remains a
 
 Application management endpoints listen on port 9090 inside the Compose network and are not published to the host. Each application's Prometheus path is `/actuator/prometheus`. Grafana provisions the Prometheus, Loki, and Tempo data sources automatically; logs and traces are explored through Grafana.
 
-Settings accepted by the applications include `APP_VERSION`, `DEPLOYMENT_ENV`, `MANAGEMENT_SERVER_PORT`, `TRACING_SAMPLING_PROBABILITY`, and `OTEL_EXPORTER_OTLP_ENDPOINT`. The Compose environment sets local defaults; non-Compose local runs default to an OTLP Collector on `localhost:4318`.
+Settings accepted by the applications include `APP_VERSION`, `DEPLOYMENT_ENV`, `MANAGEMENT_SERVER_PORT`, `TRACING_SAMPLING_PROBABILITY`, and the optional `MANAGEMENT_OTLP_TRACING_ENDPOINT`. OTLP span export is disabled when the endpoint property is absent; local runs do not default to a collector on `localhost:4318`. To export with the Compose collector, explicitly set `MANAGEMENT_OTLP_TRACING_ENDPOINT=http://otel-collector:4318/v1/traces` before starting the observability profile.
 
 Tempo is pinned to 2.10.2 because the checked-in local-storage configuration uses the Tempo 2.x `ingester` and `compactor` blocks, which Tempo 3 removed. Grafana mounts only the datasource and dashboard provisioning directories so the image's optional provisioning directories remain available. Loki's gRPC server send/receive limits are 16 MiB to support the observed 8.5 MiB, 1,000-line local log query.
 

@@ -19,8 +19,11 @@ docker compose ps
 To include Prometheus, Grafana, Loki, Alloy, Tempo, and the OpenTelemetry Collector:
 
 ```powershell
+$env:MANAGEMENT_OTLP_TRACING_ENDPOINT = 'http://otel-collector:4318/v1/traces'
 docker compose --profile observability up --build -d
 ```
+
+Span exporting is opt-in. Leave `MANAGEMENT_OTLP_TRACING_ENDPOINT` unset in local runs without the collector; setting it explicitly enables OTLP export. Remove the variable from the current PowerShell session to disable it again.
 
 Check service and infrastructure readiness:
 
@@ -54,8 +57,8 @@ No Node.js/npm frontend build is present. The dashboard is a static resource shi
 
 | Category | Configuration | Service/scope | Required? | Default/source | How to configure and verify |
 |---|---|---|---|---|---|
-| Database | PostgreSQL host, port, user, password, and per-service database name | All seven Java services | Yes at runtime; no manual entry for Compose | App defaults use local PostgreSQL and development values; Compose supplies container DNS and a shared local credential. Secret values are intentionally redacted here. | Compose sets these in `docker-compose.yml`; for local processes set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and each service's `DB_NAME`. Check `pg_isready` and service `/health`. |
-| JWT signing | `JWT_SECRET`, `JWT_TTL_SECONDS` | Auth, gateway, QMS | A usable shared key is required; external key is not required for local development | Development fallback exists in app config and Compose supplies a fixed development value. **Unsafe for production.** `JwtUtil` rejects keys shorter than 16 characters. | Auth, gateway, and QMS must use the same secret. Compose does not interpolate `JWT_SECRET` from `.env`; it is a literal environment entry. For production inject a strong generated value through a secret manager/deployment mechanism, not the checked-in default. |
+| Database | PostgreSQL host, port, user, password, and per-service database name | All seven Java services | Yes at runtime; no manual entry for Compose | Compose and Minikube use `queueguard` development defaults when local overrides are unset. Kubernetes runtime credentials are generated from the ignored `.env` by the Minikube setup helper. | Compose sets these in `docker-compose.yml`; for local processes set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and each service's `DB_NAME`. Check `pg_isready` and service `/health`. |
+| JWT signing | `JWT_SECRET`, `JWT_TTL_SECONDS` | Auth, gateway, QMS | A usable shared key is required; external key is not required for local development | The local setup script can generate a random secret. Compose and Minikube still have development fallbacks when it is unset. **Unsafe for production.** `JwtUtil` rejects keys shorter than 16 characters. | Auth, gateway, and QMS must use the same secret. Generate it with `pwsh -File scripts/setup-local-secrets.ps1 -GenerateJwtSecret`; the Minikube helper injects it as a Kubernetes Secret. |
 | Service identities | `RATE_LIMIT_GATEWAY_PRIVATE_KEY`, `RATE_LIMIT_MONITOR_PRIVATE_KEY`, `RATE_LIMIT_WORKER_PRIVATE_KEY`, `RATE_LIMIT_GATEWAY_PUBLIC_KEY`, `RATE_LIMIT_MONITOR_PUBLIC_KEY`, `RATE_LIMIT_WORKER_PUBLIC_KEY` | Gateway, Monitor, Worker | Required for distributed `/check`, `/load`, and worker-metrics reporting; app startup is allowed without keys, but those calls are denied | No key values are checked in. Gateway, Monitor, and Worker use separate RSA private keys; each verifier receives only the corresponding public key. | Supply single-line Base64-encoded PKCS#8 private keys only to their signing service, and X.509 SubjectPublicKeyInfo public keys only to their verifier. Keys must be at least 2048-bit RSA. Keep local key files and `.env` untracked; use managed secrets outside local development. |
 | Redis | Host, port; QMS connection timeout | Queue, rate-limit, QMS | Required for Redis-backed features; no password or manual key initialization | Host/port default to `localhost:6379`; timeout defaults to 2 seconds in QMS. Compose uses Redis service DNS. Redis uses database index 0 by default. | `REDIS_HOST`, `REDIS_PORT`, and QMS `REDIS_TIMEOUT`; verify with `redis-cli ping`. No Redis password is configured by the repository. |
 | Internal URLs | `AUTH_SERVICE_URL`, `QUEUE_SERVICE_URL`, `WORKER_SERVICE_URL`, `RATE_LIMIT_SERVICE_URL`, `MONITOR_SERVICE_URL`, `QMS_SERVICE_URL` | Gateway, worker, monitor | Needed for cross-service requests; have local defaults | `localhost` URLs in app configuration; Compose overrides to service DNS names. | Set to reachable service URLs for non-Compose deployments. From Compose, use service names, not `localhost`. |
@@ -63,12 +66,12 @@ No Node.js/npm frontend build is present. The dashboard is a static resource shi
 | Proxy trust | `TRUST_PROXY_HEADERS` | API Gateway | Optional | `false` | Keep false unless a trusted edge proxy overwrites forwarded headers. Compose and the Kubernetes ConfigMap set false. |
 | Rate limiting | `RL_BASE_LIMIT_PER_SEC=10`, `RL_BURST=20`, `RL_USER_LIMIT_PER_SEC=30`, `RL_USER_BURST=60`, `RL_STRIKE_BAN_THRESHOLD=5`, `RL_BAN_BASE_MINUTES=1`, `RL_BAN_MAX_MINUTES=60`, `RL_STRIKE_DECAY_SEC=60` | Rate-limit service | Optional tuning; defaults exist | Values shown are app defaults and align with the Kubernetes ConfigMap. | Configure via environment variables. Rate limiting requires Redis for distributed state. |
 | Gateway degraded mode | `FALLBACK_LIMIT_PER_SEC=5`, `FALLBACK_BURST=10`, `AUDIT_FLUSH_MS=2000` | API Gateway | Optional tuning | Defaults exist. | Gateway uses a local in-memory limiter when the rate-limit service is unavailable for routes eligible for local fallback. Critical routes fail closed; this is not equivalent to distributed rate limiting. |
-| Queue worker/bootstrap | `QUEUE_BOOTSTRAP_DEFAULT_QUEUE=false`, `VISIBILITY_TIMEOUT_MS=60000`, `REAPER_INTERVAL_MS=15000`, `RECONCILE_INTERVAL_MS=60000` | Queue service | Optional tuning; Compose explicitly enables the default queue | The default queue is created by the queue service only when bootstrap is enabled. Compose sets it true. | For Compose, no action. For standalone/Kubernetes, explicitly enable bootstrap if the `default` infrastructure queue is needed. This is separate from QMS tenant business queues. |
+| Queue worker/bootstrap | `QUEUE_BOOTSTRAP_DEFAULT_QUEUE=false`, `VISIBILITY_TIMEOUT_MS=60000`, `REAPER_INTERVAL_MS=15000`, `RECONCILE_INTERVAL_MS=60000` | Queue service | Optional tuning; Compose and Kubernetes enable the default queue | The default queue is created by the queue service only when bootstrap is enabled. Compose sets it true; Kubernetes sets it in the Deployment. | For Compose and Kubernetes, no action. For standalone deployments, explicitly enable bootstrap if the `default` infrastructure queue is needed. This is separate from QMS tenant business queues. |
 | Worker | `WORKER_ID=worker-1`, `WORKER_QUEUES` (empty by default), `WORKER_MAX_CONCURRENCY=8`, `WORKER_BATCH_SIZE=4`, `WORKER_POLL_INTERVAL_MS=500`, `WORKER_DEFAULT_WORK_MS=100`, `WORKER_REPORT_INTERVAL_MS=10000` | Worker service | Worker queue list is feature-dependent; other settings are optional | Defaults shown are in `application.yml`; Compose sets worker ID, queue `default`, and concurrency 8. | Set `WORKER_QUEUES` to existing infrastructure queue names. Worker also requires the queue service URL. |
 | Monitor | `MONITOR_TARGETS`, `MONITOR_PROBE_INTERVAL_MS=10000`, `MONITOR_CLEANUP_INTERVAL_MS=3600000` | Monitor service | Optional tuning; target list has a local default | Compose supplies targets including QMS; the application default list does not include QMS. | For container/local arrangements, set targets to URLs reachable from the monitor process. |
 | QMS outbox publisher | `OUTBOX_ENABLED=true`, `OUTBOX_STREAM_KEY=qg:qms:outbox`, `OUTBOX_BATCH_SIZE=50`, `OUTBOX_POLLING_INTERVAL_MS=1000`, `OUTBOX_MAX_ATTEMPTS=10`, `OUTBOX_INITIAL_RETRY_DELAY_MS=1000`, `OUTBOX_MAX_RETRY_DELAY_MS=300000`, `OUTBOX_LEASE_DURATION_MS=300000` | Queue Management Service | Optional feature configuration; defaults exist | Publisher defaults are enabled. | Uses the QMS database and Redis stream. No manual stream creation is needed. |
-| QMS stream consumer | `OUTBOX_CONSUMER_ENABLED=false`, `OUTBOX_CONSUMER_GROUP=qg:qms:domain-events-v1`, `OUTBOX_CONSUMER_NAME=qms-domain-events-v1`, `OUTBOX_CONSUMER_ID` (defaults to `HOSTNAME`, then `qms`), `OUTBOX_CONSUMER_BATCH_SIZE=50`, `OUTBOX_CONSUMER_BLOCKING_TIMEOUT_MS=500`, `OUTBOX_CONSUMER_POLLING_INTERVAL_MS=1000`, `OUTBOX_PENDING_RECOVERY_INTERVAL_MS=5000`, `OUTBOX_PENDING_MIN_IDLE_MS=1000`, `OUTBOX_CONSUMER_MAX_ATTEMPTS=5`, `OUTBOX_CONSUMER_INITIAL_RETRY_DELAY_MS=1000`, `OUTBOX_CONSUMER_MAX_RETRY_DELAY_MS=300000`, `OUTBOX_DEAD_LETTER_STREAM_KEY=qg:qms:outbox:dead-letter` | Queue Management Service | Conditional; compose enables the consumer, app/Kubernetes defaults do not | Defaults shown are in QMS `application.yml`; `HOSTNAME` is supplied by the runtime when available. | Enable explicitly in environments that need QMS event consumption. Compose sets `OUTBOX_CONSUMER_ENABLED=true`. |
-| Observability metadata/export | `APP_VERSION=1.0.0`, `DEPLOYMENT_ENV=local`, `TRACING_SAMPLING_PROBABILITY=1.0`, `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318/v1/traces` | All services/common config | Optional; tracing collector required only if exporting traces | Compose points services to `http://otel-collector:4318/v1/traces`; the application default is localhost. | Compose interpolates only `APP_VERSION` and `TRACING_SAMPLING_PROBABILITY` from the shell/`.env`; most other Compose values are literal environment values. |
+| QMS stream consumer | `OUTBOX_CONSUMER_ENABLED=false`, `OUTBOX_CONSUMER_GROUP=qg:qms:domain-events-v1`, `OUTBOX_CONSUMER_NAME=qms-domain-events-v1`, `OUTBOX_CONSUMER_ID` (defaults to `HOSTNAME`, then `qms`), `OUTBOX_CONSUMER_BATCH_SIZE=50`, `OUTBOX_CONSUMER_BLOCKING_TIMEOUT_MS=500`, `OUTBOX_CONSUMER_POLLING_INTERVAL_MS=1000`, `OUTBOX_PENDING_RECOVERY_INTERVAL_MS=5000`, `OUTBOX_PENDING_MIN_IDLE_MS=1000`, `OUTBOX_CONSUMER_MAX_ATTEMPTS=5`, `OUTBOX_CONSUMER_INITIAL_RETRY_DELAY_MS=1000`, `OUTBOX_CONSUMER_MAX_RETRY_DELAY_MS=300000`, `OUTBOX_DEAD_LETTER_STREAM_KEY=qg:qms:outbox:dead-letter` | Queue Management Service | Conditional; Compose and Kubernetes enable the consumer | Defaults shown are in QMS `application.yml`; `HOSTNAME` is supplied by the runtime when available. | Enable explicitly in environments that need QMS event consumption. Compose and the Kubernetes Deployment set `OUTBOX_CONSUMER_ENABLED=true`. |
+| Observability metadata/export | `APP_VERSION=1.0.0`, `DEPLOYMENT_ENV=local`, `TRACING_SAMPLING_PROBABILITY=1.0`, optional `MANAGEMENT_OTLP_TRACING_ENDPOINT`, `MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=false` | All services/common config | Optional; span export requires an explicit endpoint; OTLP metrics export is disabled by default | Spring Boot 3.2.5 only creates its OTLP span exporter when `management.otlp.tracing.endpoint` is present. No localhost endpoint fallback is configured. | Compose passes through `MANAGEMENT_OTLP_TRACING_ENDPOINT` only when set in the shell. Kubernetes omits it and sets `MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=false`. |
 | Grafana container settings | `GF_AUTH_DISABLE_LOGIN_FORM=false`, `GF_AUTH_ANONYMOUS_ENABLED=true`, `GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer`, `GF_USERS_ALLOW_SIGN_UP=false` | Grafana | Fixed Compose behavior; no manual setting | Anonymous read-only Viewer access is enabled, sign-up disabled, and the login form remains enabled. No administrator password is configured by the repository. | These are literal Compose environment entries, not `.env` variables. |
 | Connection pools | `HIKARI_MAX_POOL_SIZE`, `HIKARI_MIN_IDLE`, `HIKARI_CONN_TIMEOUT`, `HIKARI_IDLE_TIMEOUT`, `HIKARI_MAX_LIFETIME`, `HIKARI_LEAK_DETECTION` | Auth, gateway, queue, rate-limit, QMS | Optional tuning | Auth 15/3/3000/600000/1800000/10000; gateway 10/2/1500/600000/1800000/5000; queue 20/5/3000/600000/1800000/10000; rate-limit 10/2/1500/600000/1800000/5000; QMS 25/5/3000/600000/1800000/10000 (same order as variable list). Worker and monitor use framework defaults. | Set the variables only when pool sizing needs to change; use milliseconds for timeout values. |
 | Docker image version | `APP_VERSION` | Compose labels/observability metadata | Optional | Defaults to `1.0.0` | `.env` or shell interpolation works for this Compose variable. It does not configure the checked-in image tags by itself. |
@@ -88,7 +91,7 @@ HIKARI_CONN_TIMEOUT, HIKARI_IDLE_TIMEOUT, HIKARI_LEAK_DETECTION,
 HIKARI_MAX_LIFETIME, HIKARI_MAX_POOL_SIZE, HIKARI_MIN_IDLE, HOSTNAME,
 JWT_SECRET, JWT_TTL_SECONDS, MANAGEMENT_SERVER_PORT,
 MONITOR_CLEANUP_INTERVAL_MS, MONITOR_PROBE_INTERVAL_MS, MONITOR_SERVICE_URL,
-MONITOR_TARGETS, OTEL_EXPORTER_OTLP_ENDPOINT, OUTBOX_BATCH_SIZE,
+MONITOR_TARGETS, MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED, OUTBOX_BATCH_SIZE,
 OUTBOX_CONSUMER_BATCH_SIZE, OUTBOX_CONSUMER_BLOCKING_TIMEOUT_MS,
 OUTBOX_CONSUMER_ENABLED, OUTBOX_CONSUMER_GROUP, OUTBOX_CONSUMER_ID,
 OUTBOX_CONSUMER_INITIAL_RETRY_DELAY_MS, OUTBOX_CONSUMER_MAX_ATTEMPTS,
@@ -115,12 +118,14 @@ WORKER_REPORT_INTERVAL_MS, WORKER_SERVICE_URL
 
 `docker-compose.yml` interpolates the service-authentication key values in addition to `APP_VERSION` and `TRACING_SAMPLING_PROBABILITY`. This is not a general `.env` interface: DB/JWT values in Compose are fixed development settings, not `${DB_PASSWORD}` or `${JWT_SECRET}` substitutions. A local `.env` alone will not replace them.
 
+`MANAGEMENT_OTLP_TRACING_ENDPOINT` is a direct Spring Boot environment property rather than a `${...}` placeholder. It is passed through by Compose only when explicitly set; without it, Spring Boot does not create an OTLP span exporter. `MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED` defaults to false.
+
 ## 3. Credentials, authentication, and email
 
 | Item | Status and behavior | Source / setup |
 |---|---|---|
-| PostgreSQL credentials | Required by each service. Compose and Kubernetes check in development credentials; the actual secret strings are redacted. Do not reuse them outside a local/demo environment. | `docker-compose.yml:7-31`; `k8s/01-secrets.yaml:1-13`; service `application.yml` files. |
-| JWT signing secret | One shared HMAC signing secret is consumed by auth, gateway, and QMS. App config has a development fallback; Compose and the checked-in Kubernetes Secret also use fixed demo values. `JwtUtil` validates a minimum length of 16 characters but does not make the shipped development value safe. | Auth `application.yml:30-33`; gateway `application.yml:28-31`; QMS `application.yml:34-37`; `common/.../JwtUtil.java:26-30`. |
+| PostgreSQL credentials | Required by each service. Compose and Minikube use development-only `queueguard` defaults unless the local `.env` overrides them. Kubernetes Secrets are generated locally by the deployment helper and are not stored in manifests. | `docker-compose.yml`; `scripts/setup-minikube-secrets.ps1`; service `application.yml` files. |
+| JWT signing secret | One shared HMAC signing secret is consumed by auth, gateway, and QMS. App configuration has a development fallback. `JwtUtil` validates a minimum length of 16 characters; that does not make a development value safe. | Auth `application.yml`; gateway `application.yml`; QMS `application.yml`; `common/.../JwtUtil.java`. |
 | Other API/OAuth/cloud/webhook credentials | None found in the implementation/configuration audited. | No provider setup is required for local use. |
 | Email/SMTP | No mail sender, SMTP properties, or email-provider integration found. Registration does not send verification mail; email is validated as an input and used as the login identity. | Auth routes are register/login/me only: `AuthController.java:15-37`. |
 | Password reset / email verification | Not implemented in the inspected auth API. The presence of email fields in QMS candidate records is not email delivery. | No reset/verification route or mail dependency was found. |
@@ -161,9 +166,9 @@ No manual table-creation SQL or seed records are required for Compose. Other ser
 
 **Existing-volume caveat:** PostgreSQL entrypoint initialization scripts run only when the data directory is first initialized. If a volume predates a new database/migration, rerunning `docker compose up` does not replay the init SQL. Inspect the database state and apply an intentional, reviewed additive setup; never delete the volume as a shortcut.
 
-### Kubernetes database gap
+### Kubernetes database initialization
 
-`k8s/03-postgres.yaml` initializes six databases but omits `qms_db`, while `k8s/16-queue-management-service.yaml` configures QMS to connect to `qms_db`. Therefore a clean Kubernetes deployment is **not verified and is expected to fail QMS database connection/startup** unless an administrator creates that database. This is a repository configuration defect, not a missing developer credential.
+`k8s/03-postgres.yaml` now initializes all seven service databases, including `qms_db`. Because PostgreSQL only runs init scripts on a fresh data directory, `scripts/deploy-minikube.sh` also checks and creates any missing service databases on an existing PVC without deleting data. The Minikube deployment itself still requires runtime verification in the target cluster.
 
 ## 5. Redis and service communication
 
@@ -185,7 +190,7 @@ The `docs/API_DESIGN.md` describes a WebSocket endpoint, but no WebSocket handle
 
 ## 7. Observability
 
-Observability is an optional Docker Compose profile (`--profile observability`). The stack is provisioned from checked-in files: Prometheus scrapes all seven services on their internal port 9090 every 15 seconds; Grafana datasources and file dashboards are provisioned automatically; Alloy collects container logs to Loki; services export traces to the OpenTelemetry Collector and Tempo.
+Observability is an optional Docker Compose profile (`--profile observability`). The stack is provisioned from checked-in files: Prometheus scrapes all seven services on their internal port 9090 every 15 seconds; Grafana datasources and file dashboards are provisioned automatically; Alloy collects container logs to Loki. Trace export to the OpenTelemetry Collector and Tempo is opt-in via `MANAGEMENT_OTLP_TRACING_ENDPOINT`.
 
 | Component | Port/endpoint | Auth/configuration | Retention/storage |
 |---|---|---|---|
@@ -194,7 +199,7 @@ Observability is an optional Docker Compose profile (`--profile observability`).
 | Loki | Internal `3100` | No credentials configured. | `lokidata` volume; configured retention 168h. |
 | Grafana Alloy | Internal HTTP `12345` | Reads Docker logs via the Docker socket mount and forwards to Loki. | `alloydata` volume. |
 | Tempo | Internal query port `3200`; OTLP receiver uses collector | Tempo 2.x configuration; Compose pins image `grafana/tempo:2.10.2`. | `tempodata`; configured trace retention 168h. |
-| OpenTelemetry Collector | Host loopback `4317` gRPC / `4318` HTTP | Receives OTLP and forwards to Tempo. App endpoint is `http://otel-collector:4318/v1/traces` inside Compose. | No separate persistent data requirement declared. |
+| OpenTelemetry Collector | Host loopback `4317` gRPC / `4318` HTTP | Receives OTLP and forwards to Tempo. Apps use `http://otel-collector:4318/v1/traces` only when `MANAGEMENT_OTLP_TRACING_ENDPOINT` is explicitly set. | No separate persistent data requirement declared. |
 
 Sources: `docker-compose.yml:190-268`; `deploy/observability/prometheus/prometheus.yml`; Grafana `provisioning/datasources/datasources.yaml` and `provisioning/dashboards/dashboards.yaml`; `deploy/observability/tempo/tempo.yaml`; `deploy/observability/loki/loki.yaml`; `deploy/observability/alloy/config.alloy`.
 
@@ -286,9 +291,101 @@ psql -h localhost -U queueguard -d postgres -f .\deploy\db-init\init-databases.s
 
 Set `DB_*`, `REDIS_*`, service URLs, and the same `JWT_SECRET` in each relevant process environment as needed. Defaults expect local PostgreSQL/Redis. Start Auth, Queue, Rate Limit, Monitor, and QMS after their dependencies are ready; start Worker after Queue; start Gateway after the downstream services. Use separate PowerShell windows or a process manager. QMS applies Flyway migrations at startup. The repository does not provide one orchestrator for manually starting all Java processes.
 
-### Kubernetes (optional, with known blocker)
+## Kubernetes/Minikube lab deployment and rubric checks
 
-The manifests are a separate deployment path and use `k8s/01-secrets.yaml` for DB/JWT values. Replace its checked-in development values through an approved secret-management process before any non-demo deployment. The checked-in `03-postgres.yaml` omits `qms_db`, so QMS is not expected to start cleanly until the database setup is corrected. The queue deployment also does not enable `QUEUE_BOOTSTRAP_DEFAULT_QUEUE`, although the worker ConfigMap requests `default`. Build/deploy helper scripts are Bash scripts; on Windows use Git Bash or WSL. Kubernetes was not deployed as part of this audit.
+This local/demo flow uses seven app images and seven databases. It generates Kubernetes Secrets from the ignored `.env`; do not apply `k8s/01-secrets.yaml` directly because it is a names-only template. For non-local use, replace the local secret bootstrap and self-signed certificate with an approved secret manager and CA-issued TLS certificate.
+
+On Windows, run PowerShell commands in PowerShell 7 and Bash commands in Git Bash or WSL. Start a Minikube cluster with enough memory for the seven Java services:
+
+```powershell
+minikube start --memory=8192 --cpus=4
+pwsh -File .\scripts\setup-local-secrets.ps1 -GenerateJwtSecret
+pwsh -File .\scripts\verify-developer-config.ps1
+```
+
+Build on the host Docker daemon, load the exact image tags referenced by the manifests, then deploy:
+
+```bash
+./scripts/build-images.sh
+for image in queueguard/api-gateway:1.0.0 queueguard/auth-service:1.0.0 \
+  queueguard/queue-service:1.0.0 queueguard/worker-service:1.0.0 \
+  queueguard/rate-limit-service:1.0.0 queueguard/monitor-service:1.0.0 \
+  queueguard/queue-management-service:1.0.0; do minikube image load "$image"; done
+./scripts/deploy-minikube.sh
+```
+
+The deploy helper validates `.env`, enables the NGINX Ingress and metrics-server addons, creates the runtime Secret, six narrowly scoped RSA-key Secrets, and TLS Secret without printing their contents, applies the Ingress and NetworkPolicies, and reconciles the seven DB names even when PostgreSQL already has an initialized PVC. It does not delete or reset persistent data. The Ingress certificate is self-signed for `queueguard.local`. Remove any stale hosts-file entry, then run this in an Administrator PowerShell window:
+
+```powershell
+Add-Content -Path "$env:SystemRoot\System32\drivers\etc\hosts" -Value "$(minikube ip) queueguard.local"
+```
+
+For terminal checks, use `curl -k` to accept the lab-only self-signed certificate:
+
+```bash
+BASE=https://queueguard.local
+kubectl get pods -n queueguard -o wide
+kubectl get ingress -n queueguard
+```
+
+### Demonstration rubric
+
+1. **Minikube deployment and health:** all seven application deployments and Postgres/Redis must show Ready pods; use `kubectl -n queueguard rollout status deploy/<deployment>` for each app and infrastructure deployment. The Monitor `/health` endpoint and all service readiness probes should pass.
+
+2. **Seven separate databases:** list the service DBs from the PostgreSQL pod:
+
+   ```bash
+   kubectl -n queueguard exec deploy/postgres -- sh -ec \
+     'PGPASSWORD="$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U "$POSTGRES_USER" -d postgres -c "\l"'
+   ```
+
+   Expect `auth_db`, `gateway_db`, `monitor_db`, `qms_db`, `queue_db`, `ratelimit_db`, and `worker_db`.
+
+3. **Cross-service HTTP and Redis events:** register/log in, create an organization and QMS queue through the Gateway, open the queue, and create an entry. Then confirm QMS outbox records exist in Redis:
+
+   ```bash
+   curl -sk -X POST "$BASE/api/auth/register" -H 'Content-Type: application/json' \
+     -d '{"email":"lab-user@example.test","password":"DemoPass!123","displayName":"Lab User"}' >/dev/null
+   TOKEN=$(curl -sk -X POST "$BASE/api/auth/login" -H 'Content-Type: application/json' \
+     -d '{"email":"lab-user@example.test","password":"DemoPass!123"}' |
+     python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["token"])')
+   ORG=$(curl -sk -X POST "$BASE/v1/organizations" -H "Authorization: Bearer $TOKEN" \
+     -H 'Content-Type: application/json' \
+     -d '{"name":"Lab Organization","organizationType":"UNIVERSITY"}' |
+     python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["id"])')
+   QUEUE=$(curl -sk -X POST "$BASE/api/v1/organizations/$ORG/queues" \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"name":"Lab Queue","description":"Minikube demo","queueCode":"LAB","queueType":"GENERIC","orderingPolicy":"FIFO","priorityEnabled":false}' |
+     python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["id"])')
+   curl -sk -X POST "$BASE/api/v1/organizations/$ORG/queues/$QUEUE/open" \
+     -H "Authorization: Bearer $TOKEN"
+   curl -sk -X POST "$BASE/api/v1/organizations/$ORG/queues/$QUEUE/entries" \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"participantName":"Lab Visitor"}'
+   kubectl -n queueguard exec deploy/redis -- redis-cli XRANGE qg:qms:outbox - +
+   ```
+
+   Use a unique email if repeating the test. An outbox stream entry proves the QMS-to-Redis event path; successful Gateway responses prove the external Gateway-to-QMS HTTP path.
+
+4. **Resilience on pod failure:** delete one Worker pod and confirm its Deployment recreates it:
+
+   ```bash
+   POD=$(kubectl -n queueguard get pods -l app=worker-service -o jsonpath='{.items[0].metadata.name}')
+   kubectl -n queueguard delete pod "$POD"
+   kubectl -n queueguard rollout status deploy/worker-service --timeout=180s
+   kubectl -n queueguard get pods -l app=worker-service
+   ```
+
+   Confirm the replacement is Ready and repeat the queue/entry check. This demonstrates Kubernetes pod recovery; it is not a substitute for testing application-level message recovery.
+
+5. **Gateway JWT authentication:** the protected tenant endpoint should deny an unauthenticated request and allow the same request with the token:
+
+   ```bash
+   curl -sk -o /dev/null -w 'Unauthenticated: %{http_code}\n' "$BASE/v1/organizations/mine"
+   curl -sk -i "$BASE/v1/organizations/mine" -H "Authorization: Bearer $TOKEN"
+   ```
+
+   Expected: HTTP 401 without a JWT and HTTP 200 with a valid JWT. The `/v1` request also verifies the Gateway-to-QMS route. The TLS certificate warning is expected for this self-signed lab certificate.
 
 ## 9. Troubleshooting
 
@@ -298,16 +395,16 @@ The manifests are a separate deployment path and use `k8s/01-secrets.yaml` for D
 | Registration succeeds but no verification email arrives | No SMTP/email integration is implemented. | Search for mail configuration/dependencies; none are used by auth. | No email setup can enable this feature; email verification/password reset are not available in the inspected code. |
 | JWT rejected by gateway or QMS | Services use different `JWT_SECRET` values, token expired, or key invalid/too short. | Compare secret injection source without printing secret values; check JWT expiry. `JwtUtil` enforces at least 16 characters. | Use one shared strong secret for auth, gateway, and QMS; restart services consistently after changing it. |
 | `Connection refused` to PostgreSQL / datasource failure | Postgres not ready, wrong host/port, DB missing, or credentials mismatch. | `docker compose ps`; `docker compose exec -T postgres pg_isready -U queueguard`; inspect only the specific service's redacted error logs. | Start PostgreSQL, use Compose DNS from containers or `localhost` from host processes, and ensure the required DB exists. Do not delete the data volume. |
-| QMS fails on clean Kubernetes | `qms_db` is missing from the database initialization SQL. | Compare `k8s/03-postgres.yaml` database list with `k8s/16-queue-management-service.yaml` `DB_NAME`. | Maintainer/admin must add/create `qms_db` before QMS starts; this is not a developer credential issue. |
+| QMS fails on clean Kubernetes | Missing DB, Secret key, or Redis access; existing PVC credentials can also differ from the current `.env`. | Inspect QMS/Postgres pod events and logs without printing credential values; check DB list and Redis policy. | Run the helper to reconcile missing DBs and verify `.env`; do not delete the PVC to bypass credential drift. |
 | Missing QMS tables or schema validation failure | QMS could not connect/run Flyway, or an existing database is not migrated. | Inspect QMS startup/migration status and `flyway_schema_history` read-only. | Restore DB connectivity and let the configured Flyway migrations run. Do not manually create tables or reset data. |
-| Queue endpoints report missing `default` queue | Queue bootstrap is disabled outside Compose, or the database was already initialized without the queue. | Check `QUEUE_BOOTSTRAP_DEFAULT_QUEUE`; inspect queue definitions through the API. | Enable bootstrap for the queue service or create the infrastructure queue using its API. Kubernetes currently lacks the bootstrap setting. |
+| Queue endpoints report missing `default` queue | Queue bootstrap is disabled or the database was already initialized without the queue. | Check `QUEUE_BOOTSTRAP_DEFAULT_QUEUE`; inspect queue definitions through the API. | Compose and Kubernetes enable bootstrap. For an existing queue DB, create the infrastructure queue through its API if absent. |
 | Worker runs but does not process messages | `WORKER_QUEUES` is empty/wrong, queue service URL unreachable, no `default` queue, or Redis is unavailable. | Check worker config/health, queue health, Redis `PING`, and queue stats. | Set the queue name and reachable URL; enable queue bootstrap where needed; restore Redis. |
 | Rate limit is not shared between instances | Rate-limit service or Redis unavailable; gateway may be in local fallback mode. | Inspect `X-RateLimit-Mode`, rate-limit health, Redis `PING`, and Prometheus metrics. | Restore Redis/rate-limit service. Treat local fallback as degraded and non-distributed. Critical requests can return 503 fail-closed. |
 | Compose service-to-service call fails but host URL works | Container config uses `localhost` instead of Compose DNS, or peer startup is incomplete. | Inspect the service's effective URL env and `docker compose ps`. | Use Compose service names (for example `http://auth-service:8081`) inside containers; use localhost only from host processes. |
 | `/actuator/prometheus` inaccessible from host | Management port 9090 is not published for each app. | Check `docker-compose.yml` and Prometheus target status. | Use Prometheus at `http://localhost:9090/targets`; service management endpoints are internal. |
 | Grafana dashboards/datasources missing | Observability profile not running or provisioning files were not mounted/read. | Check `docker compose --profile observability ps` and Grafana health. | Start the observability profile; provisioning is automatic when the profile and mounts are present. |
-| No traces in Tempo | Collector/profile not running, endpoint uses host localhost inside a container, or sampling/export path is disabled. | Check collector container and Compose OTLP endpoint; inspect the trace backend datasource. | Run observability profile and use Compose endpoint `http://otel-collector:4318/v1/traces`. |
-| Kubernetes QMS event processing disabled | `OUTBOX_CONSUMER_ENABLED` defaults false in QMS and the Kubernetes deployment does not override it. | Inspect QMS environment and consumer metrics. | Set it true only if the deployment requires event consumption and Redis is available. |
+| No traces in Tempo | Span exporting is opt-in, collector/profile is not running, or sampling is disabled. | Check the `MANAGEMENT_OTLP_TRACING_ENDPOINT` value and collector health. | Set `MANAGEMENT_OTLP_TRACING_ENDPOINT=http://otel-collector:4318/v1/traces` and start the observability profile. |
+| Kubernetes QMS event processing disabled | Redis is unreachable or the QMS Deployment has not received its updated environment. | Inspect QMS environment, Redis policy, and consumer metrics. | The Kubernetes Deployment enables the consumer and allows QMS-to-Redis traffic; reapply the manifests and inspect the specific failure. |
 | WebSocket URL from design docs returns 404 | No WebSocket server/handler was found in this checkout. | Search application source for WebSocket configuration; inspect QMS API docs. | Treat it as unimplemented/unverified; use available REST endpoints. |
 
 ## 10. Manual setup responsibility matrix
@@ -336,22 +433,18 @@ The manifests are a separate deployment path and use `k8s/01-secrets.yaml` for D
 - [ ] Confirm dashboards and datasources load without manual provisioning.
 - [ ] Do not treat HTTP health, container health, or Prometheus scrape health as proof of end-to-end feature behavior.
 
-## 12. Documentation and configuration gap report
+## 12. Documentation and configuration notes
 
-1. `README.md` describes six services/databases, but this checkout has seven Java services and seven databases including QMS.
-2. The README says the init script creates six databases; `deploy/db-init/init-databases.sql` creates seven, including `qms_db`.
-3. The README's configuration table labels `JWT_SECRET` as part of `k8s/02-configmap.yaml`; the value is in `k8s/01-secrets.yaml`, not the ConfigMap.
-4. No `.env.example` or authoritative environment-variable reference existed. `.env` is ignored, but Compose only interpolates `APP_VERSION` and `TRACING_SAMPLING_PROBABILITY`; developers could incorrectly assume secrets in `.env` override hardcoded Compose values.
-5. Kubernetes Postgres initialization omits `qms_db`, although QMS is deployed against that database.
-6. Kubernetes configures the worker to use `default` but does not set `QUEUE_BOOTSTRAP_DEFAULT_QUEUE=true` for the queue service.
-7. `docs/API_DESIGN.md` documents a WebSocket endpoint not found in application source. It should distinguish planned/design endpoints from implemented endpoints.
-8. The README quick start uses Bash commands and Python `python3` conventions; Windows PowerShell guidance and a safe local auth/QMS workflow are missing.
-9. Observability, the default development credentials' limitations, QMS migrations, no seed users, and lack of SMTP/reset flows are not gathered into a single developer setup reference.
-10. Kubernetes manifests do not deploy an observability stack or configure an in-cluster OTLP endpoint, so Kubernetes logging/metrics/tracing expectations need to be stated explicitly.
-
-Recommended documentation ownership: retain this file as the configuration/setup source of truth; update `README.md` to link here and correct service/database counts and Windows instructions; update `docs/API_DESIGN.md` to label implementation status; reconcile the Kubernetes database and queue settings in the manifests separately.
+1. The README and this guide describe seven Java services and seven per-service databases, including QMS.
+2. Minikube runtime/service-auth/TLS Secrets are generated locally from the ignored `.env`; `k8s/01-secrets.yaml` is a names-only template and must not be applied directly.
+3. Kubernetes enables the infrastructure `default` queue and QMS outbox consumer, permits QMS-to-Redis traffic, and reconciles missing databases on existing PostgreSQL volumes.
+4. The Kubernetes manifests do not deploy Prometheus, Grafana, Loki, Tempo, or an OTLP Collector. Metrics/tracing export in Minikube therefore needs a separately provisioned observability backend.
+5. `docs/API_DESIGN.md` contains design material that may describe endpoints not present in the implementation; confirm routes against source before relying on it.
+6. This repository's Kubernetes manifests and setup helper are configuration evidence, not proof of a successful Minikube runtime deployment. Run the rubric checks above on the lab cluster.
 
 ## 13. Audit summary and prioritized remediation
+
+The following runtime snapshot is historical evidence from the original Compose audit. It is not evidence that the updated Kubernetes manifests have been deployed or verified; use the Minikube rubric above for that.
 
 Counts below use **distinct environment-placeholder names** as the configuration-item metric; repeated use of the same name across services counts once. `HOSTNAME` is an OS/runtime fallback, not a value a developer must set.
 
@@ -364,8 +457,8 @@ Counts below use **distinct environment-placeholder names** as the configuration
 | External third-party API credentials required | 0 |
 | PostgreSQL logical databases | 7 |
 | Core infrastructure dependencies | 2 (PostgreSQL, Redis) |
-| Configuration mismatches in Kubernetes | 2 confirmed (QMS database omission; default queue bootstrap not enabled) |
-| Concrete documentation/setup gaps listed above | 10 |
+| Kubernetes runtime verification | Not performed in this environment |
+| Current Kubernetes caveats | Local-only secret bootstrap and TLS; observability backend not included |
 | Confirmed failures in read-only runtime checks | 0 |
 | Feature-level operations exercised during this audit | 0 (no users or business records were created) |
 
@@ -374,23 +467,22 @@ Read-only runtime snapshot: all listed Compose containers were running; health c
 ### Top risks for a new developer
 
 1. Production use of fixed demo DB/JWT settings; Compose `.env` does not override them.
-2. Fresh Kubernetes QMS startup fails because `qms_db` is missing from initialization.
+2. Existing Kubernetes PVCs can have credential drift; do not delete the PVC to recover.
 3. No default user, organization, membership, or QMS business queue exists; login/business API use requires explicit setup.
-4. Queue bootstrap defaults off outside Compose, while Kubernetes configures the worker to consume `default`.
+4. Kubernetes health/readiness and outbox event flows still require verification on the target Minikube cluster.
 5. Redis loss removes distributed queue/rate-limit/outbox functionality; gateway local fallback is degraded and critical requests can fail closed.
 6. Email verification and password reset are not implemented; mail settings cannot fix them.
-7. README's service/database/config-map references are stale and can misdirect setup.
+7. Design documentation may describe planned endpoints; verify routes against source before relying on them.
 8. Internal URLs must use Compose/Kubernetes service DNS, not host `localhost`.
 9. Grafana anonymous Viewer access is enabled and PostgreSQL/Redis host ports bind broadly; this stack is for trusted local development only.
 10. The documented WebSocket endpoint was not found in the current source, and health checks alone do not prove feature readiness.
 
 ### Prioritized remediation
 
-1. **Before Kubernetes use:** add/create `qms_db` in Postgres initialization and explicitly decide whether to enable the default infrastructure queue and QMS event consumer.
-2. **Before non-local deployment:** replace fixed demo credentials with managed secrets and restrict Postgres/Redis exposure; configure production persistence, backups, and network policy.
-3. **Documentation:** link this guide from README and correct service/database counts, secret-file reference, Windows quick start, and seed-user/email expectations.
-4. **Feature-status accuracy:** label API design endpoints as implemented/planned and resolve/document the WebSocket status.
-5. **After configuration fixes:** run a clean-environment deployment and feature-level tests (registration/login, tenant onboarding, queue lifecycle, Redis degradation, observability) without deleting existing developer data.
+1. **For the lab:** deploy with the documented Minikube helper, verify all seven DBs and service health, and run the cross-service/Redis/JWT rubric checks.
+2. **Before non-local deployment:** replace the local secret bootstrap and self-signed TLS certificate with managed secrets and a trusted CA; configure production persistence, backups, and internal TLS.
+3. **Observability:** deploy a compatible telemetry backend separately if Prometheus, traces, or dashboards are part of the lab evaluation.
+4. **Feature-status accuracy:** confirm API design endpoints against source and distinguish planned features from implemented behavior.
 
 ## Source map
 
@@ -447,15 +539,15 @@ foreach ($service in @("gateway", "monitor", "worker")) {
 
 The local shell holds all six values for convenience, but deployment wiring sends each private key only to its signing process and each public key only to its verifier. Do not print the environment values or add key files to source control.
 
-For Kubernetes, create the referenced Secret objects using an approved secret manager/External Secrets process or `kubectl create secret` from local key files. The manifests deliberately contain only secret references and no key values:
+For Minikube, `scripts/setup-minikube-secrets.ps1` creates six separate key Secrets from `.env`. Each secret contains only one key value and is referenced only by its signer or verifier workload. The manifests deliberately contain only secret references and no key values:
 
 | Secret | Key | Workload |
 |---|---|---|
-| `rate-limit-gateway-private` | `private-key` | API Gateway |
-| `rate-limit-monitor-private` | `private-key` | Monitor |
-| `rate-limit-worker-private` | `private-key` | Worker |
-| `rate-limit-gateway-public` | `public-key` | Rate-limit service |
-| `rate-limit-monitor-public` | `public-key` | Rate-limit service |
-| `rate-limit-worker-public` | `public-key` | Monitor |
+| `queueguard-gateway-signing` | `RATE_LIMIT_GATEWAY_PRIVATE_KEY` | API Gateway |
+| `queueguard-gateway-verification` | `RATE_LIMIT_GATEWAY_PUBLIC_KEY` | Rate-limit service |
+| `queueguard-monitor-signing` | `RATE_LIMIT_MONITOR_PRIVATE_KEY` | Monitor |
+| `queueguard-monitor-verification` | `RATE_LIMIT_MONITOR_PUBLIC_KEY` | Rate-limit service |
+| `queueguard-worker-signing` | `RATE_LIMIT_WORKER_PRIVATE_KEY` | Worker |
+| `queueguard-worker-verification` | `RATE_LIMIT_WORKER_PUBLIC_KEY` | Monitor |
 
 Current internal service URLs use HTTP. RS256 prevents the verifier from impersonating a signer, but signed bearer tokens can be observed/replayed by a network attacker until expiry. Protect internal service traffic with TLS in production and tightly limit which workloads can read each private-key Secret. Rotate keys through a coordinated deployment; old tokens expire within 60 seconds. Administrative rate-limit actions remain unavailable until a separate, trusted global administrator mechanism is approved.

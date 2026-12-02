@@ -15,10 +15,11 @@ spec:
           ports: [{ containerPort: 8086, name: http }]
           envFrom:
             - configMapRef: { name: queueguard-config }
-            - secretRef: { name: queueguard-secret }
+            - secretRef: { name: queueguard-runtime }
           env:
             - { name: DB_NAME, value: qms_db }
             - { name: SERVER_PORT, value: "8086" }
+            - { name: OUTBOX_CONSUMER_ENABLED, value: "true" }
           readinessProbe: { httpGet: { path: /health, port: http }, initialDelaySeconds: 15, periodSeconds: 5 }
           livenessProbe: { httpGet: { path: /health, port: http }, initialDelaySeconds: 45, periodSeconds: 10 }
 ---

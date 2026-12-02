@@ -20,7 +20,9 @@ x-common-env: &common-env
   APP_VERSION: ${APP_VERSION:-1.0.0}
   MANAGEMENT_SERVER_PORT: "9090"
   TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
-  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
+  # Optional Spring Boot property passthrough; absent means no OTLP span exporter.
+  MANAGEMENT_OTLP_TRACING_ENDPOINT:
+  MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: ${MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED:-false}
 
 services:
   postgres:
