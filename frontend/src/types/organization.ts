@@ -17,6 +17,22 @@ export interface CreateOrganizationRequest {
   organizationType: string;
 }
 
+/** Mirrors com.queueguard.qms.dto.QmsDtos.AddMembershipRequest */
+export interface AddMembershipRequest {
+  userId: number;
+  roles: OrganizationRole[];
+}
+
+/** Mirrors com.queueguard.qms.dto.QmsDtos.UpdateRolesRequest */
+export interface UpdateRolesRequest {
+  roles: OrganizationRole[];
+}
+
+/** Mirrors com.queueguard.qms.dto.QmsDtos.UpdateMembershipStatusRequest */
+export interface UpdateMembershipStatusRequest {
+  status: MembershipStatus;
+}
+
 /** Mirrors com.queueguard.qms.dto.QmsDtos.OrganizationView */
 export interface OrganizationView {
   id: number;

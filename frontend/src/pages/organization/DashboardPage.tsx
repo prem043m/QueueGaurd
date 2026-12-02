@@ -1,4 +1,4 @@
-import { Building2, Shield, User } from 'lucide-react';
+import { Building2, Headset, ListOrdered, Shield, Ticket, User, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorAlert } from '@/components/common/ErrorAlert';
@@ -16,6 +16,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useOrganization } from '@/hooks/useOrganization';
 import { ROUTES } from '@/lib/constants';
 import { formatDateTime, formatRoleBadge } from '@/lib/format';
+import { isOperator, isOrgAdmin } from '@/lib/permissions';
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -148,7 +149,84 @@ export function DashboardPage() {
             </Button>
           }
         />
-      ) : null}
+      ) : (
+        <div className="space-y-3">
+          <h2 className="text-base font-semibold">Organization Portal</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {isOrgAdmin(activeRoles) ? (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    <Users className="h-4 w-4 text-primary" />
+                    Members
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Add members by user ID and manage roles/status.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button asChild variant="outline" size="sm" className="w-full">
+                    <Link to={ROUTES.MEMBERS}>Manage Members</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : null}
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <ListOrdered className="h-4 w-4 text-primary" />
+                  Business Queues
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  View queue configurations, lifecycle, and live stats.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button asChild variant="outline" size="sm" className="w-full">
+                  <Link to={ROUTES.QUEUES}>Open Queues</Link>
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <Ticket className="h-4 w-4 text-primary" />
+                  Queue Entries
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Register entries, inspect positions, or cancel tokens.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button asChild variant="outline" size="sm" className="w-full">
+                  <Link to={ROUTES.QUEUE_ENTRIES}>View Entries</Link>
+                </Button>
+              </CardContent>
+            </Card>
+
+            {isOperator(activeRoles) ? (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    <Headset className="h-4 w-4 text-primary" />
+                    Operator Console
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Call next, start/complete service, and manage tokens.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button asChild variant="outline" size="sm" className="w-full">
+                    <Link to={ROUTES.OPERATOR_CONSOLE}>Launch Console</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : null}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

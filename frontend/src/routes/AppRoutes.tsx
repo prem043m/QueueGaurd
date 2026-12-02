@@ -5,7 +5,11 @@ import { ROUTES } from '@/lib/constants';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { DashboardPage } from '@/pages/organization/DashboardPage';
+import { MembersPage } from '@/pages/organization/MembersPage';
+import { OperatorConsolePage } from '@/pages/organization/OperatorConsolePage';
 import { OrganizationsPage } from '@/pages/organization/OrganizationsPage';
+import { QueueEntriesPage } from '@/pages/organization/QueueEntriesPage';
+import { QueuesPage } from '@/pages/organization/QueuesPage';
 import { UpcomingPage } from '@/pages/organization/UpcomingPage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
@@ -25,18 +29,9 @@ export function AppRoutes() {
           <Route path={ROUTES.ORGANIZATIONS} element={<OrganizationsPage />} />
           <Route path={ROUTES.UNAUTHORIZED} element={<UnauthorizedPage />} />
 
-          {/* M2 Upcoming Routes (role-guarded UX) */}
+          {/* M2 Organization Portal Core Routes (role-guarded UX) */}
           <Route element={<RoleRoute allowedRoles={['ORG_ADMIN']} />}>
-            <Route
-              path={ROUTES.MEMBERS}
-              element={
-                <UpcomingPage
-                  title="Members"
-                  milestone="M2"
-                  description="Organization member directory, role updates, and status management will be implemented in Milestone 2."
-                />
-              }
-            />
+            <Route path={ROUTES.MEMBERS} element={<MembersPage />} />
           </Route>
 
           <Route
@@ -51,26 +46,8 @@ export function AppRoutes() {
               />
             }
           >
-            <Route
-              path={ROUTES.QUEUES}
-              element={
-                <UpcomingPage
-                  title="Business Queues"
-                  milestone="M2"
-                  description="Tenant-scoped queue configuration, lifecycle controls, and queue statistics will be implemented in Milestone 2."
-                />
-              }
-            />
-            <Route
-              path={ROUTES.QUEUE_ENTRIES}
-              element={
-                <UpcomingPage
-                  title="Queue Entries"
-                  milestone="M2"
-                  description="Waiting-list table, self-registration, manager registration, and position tracking will be implemented in Milestone 2."
-                />
-              }
-            />
+            <Route path={ROUTES.QUEUES} element={<QueuesPage />} />
+            <Route path={ROUTES.QUEUE_ENTRIES} element={<QueueEntriesPage />} />
           </Route>
 
           <Route
@@ -82,13 +59,7 @@ export function AppRoutes() {
           >
             <Route
               path={ROUTES.OPERATOR_CONSOLE}
-              element={
-                <UpcomingPage
-                  title="Operator Console"
-                  milestone="M2"
-                  description="Call-next, start, complete, no-show, requeue, and skip controls with idempotency keys will be implemented in Milestone 2."
-                />
-              }
+              element={<OperatorConsolePage />}
             />
           </Route>
 

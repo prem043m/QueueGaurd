@@ -22,3 +22,22 @@
 
 - **No discrepancies** were found between `docs/FRONTEND_READINESS_AUDIT.md` and the inspected M1 controller/DTO files (`AuthController.java`, `AuthDtos.java`, `AuthService.java`, `TenantController.java`, `QmsDtos.java`, `TenantService.java`, `JwtAuthFilter.java`, `JwtIdentityFilter.java`, `JwtUtil.java`, `OrganizationRole.java`).
 - Note: `MembershipView` from `GET /v1/organizations/mine` returns `organizationId` without `organizationName`, so the frontend resolves organization display names via `GET /v1/organizations/{id}` (consistent with the audit).
+
+## 4. Verified Backend Contracts & Authorization (M2)
+
+- **Member Management** (`TenantController.java`, `TenantService.java`, `QmsDtos.java`):
+  - `GET /v1/organizations/{id}/members` — `ORG_ADMIN` only
+  - `GET /v1/organizations/{org}/members/{id}` — `ORG_ADMIN` only
+  - `POST /v1/organizations/{id}/members` — `ORG_ADMIN` only; paste-user-ID flow (`userId`, non-empty `roles`); cannot add self (`403`)
+  - `PATCH /v1/organizations/{org}/members/{id}/roles` — `ORG_ADMIN` only; cannot modify self (`403`)
+  - `PATCH /v1/organizations/{org}/members/{id}/status` — `ORG_ADMIN` only; cannot modify self (`403`)
+  - **Unsupported:** User directory search and email invitations do not exist on the backend.
+- **Business Queues, Entries & Operator Console** (`QueueController.java`, `QueueService.java`, `QueueDtos.java`):
+  - `GET /api/v1/organizations/{orgId}/queues` & `GET .../queues/{queueId}` — any active organization member
+  - `POST .../queues`, `PATCH .../queues/{queueId}`, `POST .../open`, `/pause`, `/resume`, `/close` — `ORG_ADMIN` or `QUEUE_MANAGER`
+  - `POST .../queues/{queueId}/entries` — any active member may register self (`participantUserId === actor`); `ORG_ADMIN` or `QUEUE_MANAGER` may register other members or external participants (`participantUserId === null`)
+  - `GET .../queues/{queueId}/entries` — any active member; returns plain `List<QueueEntryListView>` with no pagination total metadata
+  - `GET .../entries/{entryId}`, `GET .../entries/{entryId}/position`, `GET .../stats`, `GET .../current` — any active member
+  - `POST .../entries/{entryId}/cancel` — participant (own entry) or `ORG_ADMIN`/`QUEUE_MANAGER`
+  - `POST .../call-next`, `POST .../entries/{entryId}/start`, `/complete`, `/no-show`, `/requeue`, `/skip` — `ORG_ADMIN`, `QUEUE_MANAGER`, or `INTERVIEWER` (`call-next` and `start` require `idempotencyKey` 1–50 chars)
+- **M2 Audit-vs-Code Discrepancies:** None found; `QueueController.java`, `QueueDtos.java`, `QueueService.java`, `TenantController.java`, `QmsDtos.java`, and `TenantService.java` match `docs/FRONTEND_READINESS_AUDIT.md`.

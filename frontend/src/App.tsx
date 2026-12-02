@@ -4,6 +4,7 @@ import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { AuthProvider } from '@/context/AuthContext';
 import { LayoutProvider } from '@/context/LayoutContext';
 import { ThemeProvider } from '@/context/ThemeContext';
+import { ToastProvider } from '@/context/ToastContext';
 import { AppRoutes } from '@/routes/AppRoutes';
 
 const queryClient = new QueryClient({
@@ -23,13 +24,15 @@ export function App() {
     <ErrorBoundary>
       <ThemeProvider>
         <QueryClientProvider client={queryClient}>
-          <AuthProvider>
-            <LayoutProvider>
-              <BrowserRouter>
-                <AppRoutes />
-              </BrowserRouter>
-            </LayoutProvider>
-          </AuthProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <LayoutProvider>
+                <BrowserRouter>
+                  <AppRoutes />
+                </BrowserRouter>
+              </LayoutProvider>
+            </AuthProvider>
+          </ToastProvider>
         </QueryClientProvider>
       </ThemeProvider>
     </ErrorBoundary>

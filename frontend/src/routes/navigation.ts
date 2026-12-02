@@ -40,7 +40,6 @@ export const ORGANIZATION_NAV_ITEMS: NavItem[] = [
     icon: 'Users',
     requiresOrg: true,
     allowedRoles: ['ORG_ADMIN'],
-    milestoneTag: 'M2',
   },
   {
     label: 'Business Queues',
@@ -48,7 +47,6 @@ export const ORGANIZATION_NAV_ITEMS: NavItem[] = [
     icon: 'ListOrdered',
     requiresOrg: true,
     allowedRoles: ['ORG_ADMIN', 'QUEUE_MANAGER', 'INTERVIEWER', 'MEMBER'],
-    milestoneTag: 'M2',
   },
   {
     label: 'Queue Entries',
@@ -56,7 +54,6 @@ export const ORGANIZATION_NAV_ITEMS: NavItem[] = [
     icon: 'Ticket',
     requiresOrg: true,
     allowedRoles: ['ORG_ADMIN', 'QUEUE_MANAGER', 'INTERVIEWER', 'MEMBER'],
-    milestoneTag: 'M2',
   },
   {
     label: 'Operator Console',
@@ -64,7 +61,6 @@ export const ORGANIZATION_NAV_ITEMS: NavItem[] = [
     icon: 'Headset',
     requiresOrg: true,
     allowedRoles: ['ORG_ADMIN', 'QUEUE_MANAGER', 'INTERVIEWER'],
-    milestoneTag: 'M2',
   },
   {
     label: 'Placement Drives',
