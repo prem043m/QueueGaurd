@@ -7,19 +7,31 @@ spring:
   application:
     name: api-gateway
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:gateway_db}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:gateway_db}?options=-c%20statement_timeout%3D3000
     username: ${DB_USER:queueguard}
     password: ${DB_PASSWORD:queueguard}
+    hikari:
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:10}
+      minimum-idle: ${HIKARI_MIN_IDLE:2}
+      connection-timeout: ${HIKARI_CONN_TIMEOUT:1500}
+      idle-timeout: ${HIKARI_IDLE_TIMEOUT:600000}
+      max-lifetime: ${HIKARI_MAX_LIFETIME:1800000}
+      leak-detection-threshold: ${HIKARI_LEAK_DETECTION:5000}
   jpa:
     hibernate:
       ddl-auto: update
     open-in-view: false
+    properties:
+      jakarta.persistence.query.timeout: 2000
 
 queueguard:
   trust-proxy-headers: ${TRUST_PROXY_HEADERS:false}
   jwt:
     secret: ${JWT_SECRET:queueguard-dev-secret-change-me-in-prod-01}
     ttl-seconds: ${JWT_TTL_SECONDS:86400}
+  ratelimit:
+    service-auth:
+      private-key: ${RATE_LIMIT_GATEWAY_PRIVATE_KEY:}
   svc:
     auth: ${AUTH_SERVICE_URL:http://localhost:8081}
     queue: ${QUEUE_SERVICE_URL:http://localhost:8082}

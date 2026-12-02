@@ -30,6 +30,12 @@ spec:
           env:
             - { name: SERVER_PORT, value: "8083" }
             - { name: DB_NAME, value: worker_db }
+            - name: RATE_LIMIT_WORKER_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rate-limit-worker-private
+                  key: private-key
+                  optional: true
             - name: WORKER_ID
               valueFrom: { fieldRef: { fieldPath: metadata.name } }
           readinessProbe:

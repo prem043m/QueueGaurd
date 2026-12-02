@@ -28,6 +28,12 @@ spec:
           env:
             - { name: SERVER_PORT, value: "8080" }
             - { name: DB_NAME, value: gateway_db }
+            - name: RATE_LIMIT_GATEWAY_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rate-limit-gateway-private
+                  key: private-key
+                  optional: true
           readinessProbe:
             httpGet: { path: /health, port: http }
             initialDelaySeconds: 15

@@ -28,6 +28,18 @@ spec:
           env:
             - { name: SERVER_PORT, value: "8085" }
             - { name: DB_NAME, value: monitor_db }
+            - name: RATE_LIMIT_MONITOR_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rate-limit-monitor-private
+                  key: private-key
+                  optional: true
+            - name: RATE_LIMIT_WORKER_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rate-limit-worker-public
+                  key: public-key
+                  optional: true
           readinessProbe:
             httpGet: { path: /health, port: http }
             initialDelaySeconds: 15

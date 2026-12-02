@@ -1,0 +1,31 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:ratelimit_test;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+
+queueguard:
+  ratelimit:
+    enabled: true
+    default-algorithm: TOKEN_BUCKET
+    base-limit-per-sec: 10
+    burst: 20
+    user-limit-per-sec: 30
+    user-burst: 60
+    organization:
+      limit-per-sec: 100
+      burst: 200
+    strike-ban-threshold: 5
+    ban-base-minutes: 1
+    ban-max-minutes: 60
+    strike-decay-sec: 60

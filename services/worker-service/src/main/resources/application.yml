@@ -18,6 +18,8 @@ spring:
 queueguard:
   queue-url: ${QUEUE_SERVICE_URL:http://localhost:8082}
   monitor-url: ${MONITOR_SERVICE_URL:http://localhost:8085}
+  monitor-auth:
+    private-key: ${RATE_LIMIT_WORKER_PRIVATE_KEY:}
   worker-id: ${WORKER_ID:worker-1}
   queues: ${WORKER_QUEUES:}
   max-concurrency: ${WORKER_MAX_CONCURRENCY:8}

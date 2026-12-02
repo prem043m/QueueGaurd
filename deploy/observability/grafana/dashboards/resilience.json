@@ -1,0 +1,95 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "panels": [
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "id": 1,
+      "targets": [
+        {"expr": "sum by (service, method) (rate(queueguard_resilience_retry_attempts_total[1m]))", "legendFormat": "retry attempt: {{service}} {{method}}", "refId": "A"},
+        {"expr": "sum by (service, outcome) (rate(queueguard_resilience_retry_outcomes_total[1m]))", "legendFormat": "{{outcome}}: {{service}}", "refId": "B"}
+      ],
+      "title": "Downstream retry attempts & exhaustion",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "max": 1}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "id": 2,
+      "targets": [{"expr": "max by (name, state) (resilience4j_circuitbreaker_state)", "legendFormat": "{{name}} [{{state}}]", "refId": "A"}],
+      "title": "Circuit breaker states (1 = active)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 8},
+      "id": 3,
+      "targets": [
+        {"expr": "sum by (name) (rate(resilience4j_circuitbreaker_not_permitted_calls_total[1m]))", "legendFormat": "rejected: {{name}}", "refId": "A"},
+        {"expr": "sum by (service, from_state, to_state) (rate(queueguard_resilience_circuitbreaker_transitions_total[1m]))", "legendFormat": "{{service}} {{from_state}}->{{to_state}}", "refId": "B"}
+      ],
+      "title": "Circuit breaker rejections & transitions",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 8},
+      "id": 4,
+      "targets": [
+        {"expr": "resilience4j_bulkhead_max_allowed_concurrent_calls - resilience4j_bulkhead_available_concurrent_calls", "legendFormat": "active: {{name}}", "refId": "A"},
+        {"expr": "resilience4j_bulkhead_available_concurrent_calls", "legendFormat": "available: {{name}}", "refId": "B"},
+        {"expr": "sum by (service) (rate(queueguard_resilience_bulkhead_rejections_total[1m]))", "legendFormat": "rejected/s: {{service}}", "refId": "C"}
+      ],
+      "title": "Bulkhead active, available & rejections",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 8},
+      "id": 5,
+      "targets": [
+        {"expr": "sum by (service, kind) (rate(queueguard_resilience_dependency_timeouts_total[1m]))", "legendFormat": "timeout ({{kind}}): {{service}}", "refId": "A"},
+        {"expr": "sum by (service, kind, retryable) (rate(queueguard_resilience_dependency_failures_total[1m]))", "legendFormat": "failure ({{kind}}, retryable={{retryable}}): {{service}}", "refId": "B"}
+      ],
+      "title": "Dependency timeouts & failures",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "id": 6,
+      "targets": [
+        {"expr": "sum by (service, reason) (rate(queueguard_resilience_degraded_responses_total[1m]))", "legendFormat": "{{service}} ({{reason}})", "refId": "A"},
+        {"expr": "sum by (mode) (rate(queueguard_gateway_ratelimit_degraded_total[1m]))", "legendFormat": "ratelimit {{mode}}", "refId": "B"}
+      ],
+      "title": "Fallback & degraded responses",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "id": 7,
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum by (le, service) (rate(queueguard_resilience_dependency_duration_seconds_bucket[1m])))", "legendFormat": "p95: {{service}}", "refId": "A"},
+        {"expr": "histogram_quantile(0.99, sum by (le, service) (rate(queueguard_resilience_dependency_duration_seconds_bucket[1m])))", "legendFormat": "p99: {{service}}", "refId": "B"}
+      ],
+      "title": "Downstream dependency latency (p95 / p99)",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "15s",
+  "schemaVersion": 39,
+  "tags": ["queueguard", "resilience"],
+  "time": {"from": "now-1h", "to": "now"},
+  "title": "QueueGuard Resilience & Fault Tolerance",
+  "uid": "queueguard-resilience",
+  "version": 1
+}

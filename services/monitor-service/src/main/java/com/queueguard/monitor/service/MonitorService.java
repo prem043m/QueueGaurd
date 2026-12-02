@@ -9,6 +9,7 @@ import com.queueguard.monitor.repo.HealthCheckRepository;
 import com.queueguard.monitor.repo.LoadSnapshotRepository;
 import com.queueguard.monitor.repo.MetricSampleRepository;
 import com.queueguard.common.observability.TraceContextHttpClient;
+import com.queueguard.common.security.ServiceJwtUtil;
 import io.micrometer.tracing.Tracer;
 import io.micrometer.tracing.propagation.Propagator;
 import org.slf4j.Logger;
@@ -22,6 +23,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.security.PrivateKey;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -58,6 +60,7 @@ public class MonitorService {
     private final String queueUrl;
     private final Tracer tracer;
     private final Propagator propagator;
+    private final PrivateKey serviceSigningKey;
 
     public MonitorService(HealthCheckRepository healthRepo,
                           MetricSampleRepository metricRepo,
@@ -65,6 +68,7 @@ public class MonitorService {
                           @Value("${queueguard.targets}") String targetsCsv,
                           @Value("${queueguard.rate-limit-url:http://localhost:8084}") String rateLimitUrl,
                           @Value("${queueguard.queue-url:http://localhost:8082}") String queueUrl,
+                          @Value("${queueguard.ratelimit.service-auth.private-key:}") String encodedPrivateKey,
                           Tracer tracer,
                           Propagator propagator) {
         this.healthRepo = healthRepo;
@@ -74,6 +78,8 @@ public class MonitorService {
         this.queueUrl = trimSlash(queueUrl);
         this.tracer = tracer;
         this.propagator = propagator;
+        this.serviceSigningKey = encodedPrivateKey == null || encodedPrivateKey.isBlank()
+                ? null : ServiceJwtUtil.privateKeyFromBase64(encodedPrivateKey);
         for (String pair : targetsCsv.split(",")) {
             // format: name=base-url, e.g. api-gateway=http://api-gateway:8080
             String[] nameAndUrl = pair.trim().split("=", 2);
@@ -151,13 +157,24 @@ public class MonitorService {
 
     private void pushLoadToRateLimiter(double loadScore, long queueDepth, long inFlight, double errorRate, long p95) {
         try {
+            if (serviceSigningKey == null) {
+                throw new IllegalStateException("Monitor rate-limit service identity is not configured");
+            }
             String body = String.format(Locale.ROOT,
                     "{\"loadScore\":%.4f,\"queueDepth\":%d,\"inFlight\":%d,\"errorRate\":%.4f,\"p95LatencyMs\":%d}",
                     loadScore, queueDepth, inFlight, errorRate, p95);
+            String serviceToken = ServiceJwtUtil.issue(
+                    serviceSigningKey,
+                    "queueguard:monitor-service",
+                    "monitor-service",
+                    "queueguard-rate-limit-service",
+                    "ratelimit:load",
+                    Map.of());
             HttpRequest.Builder request = HttpRequest.newBuilder()
                     .uri(URI.create(rateLimitUrl + "/ratelimit/load"))
                     .timeout(Duration.ofSeconds(3))
                     .header("Content-Type", "application/json")
+                    .header("Authorization", "Bearer " + serviceToken)
                     .POST(HttpRequest.BodyPublishers.ofString(body));
             TraceContextHttpClient.send(
                     http, request, HttpResponse.BodyHandlers.discarding(),

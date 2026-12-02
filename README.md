@@ -4,7 +4,7 @@
 
 Six Spring Boot microservices + PostgreSQL + Redis, deployable to Kubernetes. Built to handle many concurrent users — and to survive a deliberate single-IP attack.
 
-> 📄 **See [REPORT.md](REPORT.md)** for the full project report: abstract, architecture, *why microservices instead of monolithic/hybrid*, rate-limiting algorithm, security analysis and evaluation. (A Word version `REPORT.docx` is generated next to it.)
+> 📄 **See [REPORT.md](REPORT.md)** for the full project report: abstract, architecture, *why microservices instead of monolithic/hybrid*, rate-limiting algorithm, security analysis and evaluation. See the [developer setup and API verification guide](docs/API_VERIFICATION_AND_PROJECT_SETUP.md) for source-verified routes, local credentials, and runtime checks. (A Word version `REPORT.docx` is generated next to it.)
 
 ---
 

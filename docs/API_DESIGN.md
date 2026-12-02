@@ -1,6 +1,8 @@
 # API design
 
-All new endpoints are versioned beneath `/api/v1`. Gateway authentication applies; QMS performs organization-resource authorization. `ORG_ADMIN` means membership with that role; `PLATFORM_ADMIN` is restricted to platform operations.
+> **Design reference, not the current API inventory:** this document includes planned and historical routes that do not all match the controllers currently implemented. For source-verified endpoints, authentication behavior, local configuration, and runtime results, see the [developer setup and API verification guide](API_VERIFICATION_AND_PROJECT_SETUP.md).
+
+The routes below describe intended API design; implementation status varies by phase. Gateway authentication applies to protected API routes; QMS performs organization-resource authorization. `ORG_ADMIN` means membership with that role; `PLATFORM_ADMIN` is restricted to platform operations.
 
 Phase 1 implements organization onboarding, organization retrieval, the current-user
 membership list, and organization-admin membership read/create/role/status operations.

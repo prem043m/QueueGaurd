@@ -18,6 +18,11 @@ spring:
 queueguard:
   targets: ${MONITOR_TARGETS:api-gateway=http://localhost:8080,auth-service=http://localhost:8081,queue-service=http://localhost:8082,worker-service=http://localhost:8083,rate-limit-service=http://localhost:8084}
   rate-limit-url: ${RATE_LIMIT_SERVICE_URL:http://localhost:8084}
+  ratelimit:
+    service-auth:
+      private-key: ${RATE_LIMIT_MONITOR_PRIVATE_KEY:}
+  monitor-auth:
+    worker-public-key: ${RATE_LIMIT_WORKER_PUBLIC_KEY:}
   queue-url: ${QUEUE_SERVICE_URL:http://localhost:8082}
   probe-interval-ms: ${MONITOR_PROBE_INTERVAL_MS:10000}
   cleanup-interval-ms: ${MONITOR_CLEANUP_INTERVAL_MS:3600000}

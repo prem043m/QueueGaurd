@@ -29,6 +29,7 @@ public class RequestContextFilter extends OncePerRequestFilter {
     public static final String ATTR_CLIENT_IP = "qg.clientIp";
     public static final String ATTR_USER_ID = "qg.userId";
     public static final String ATTR_USER_EMAIL = "qg.userEmail";
+    public static final String ATTR_ORG_ID = "qg.orgId";
 
     private final boolean trustProxyHeaders;
 
