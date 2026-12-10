@@ -188,8 +188,8 @@ class GatewayObservabilityIntegrationTest {
             assertTrue(registry.get("queueguard.resilience.degraded.responses").tag("service", "auth-service").tag("reason", "timeout").counter().count() >= 1.0);
 
             // 3. Bulkhead rejections on queue-service
-            delayMs.set(1_200);
-            CountDownLatch admittedRequestsStarted = new CountDownLatch(20);
+            delayMs.set(1_800);
+            CountDownLatch admittedRequestsStarted = new CountDownLatch(50);
             bulkheadRequestsStarted = admittedRequestsStarted;
             ExecutorService callers = Executors.newFixedThreadPool(80);
             CountDownLatch callersReady = new CountDownLatch(50);
@@ -209,8 +209,8 @@ class GatewayObservabilityIntegrationTest {
                 assertTrue(callersReady.await(5, TimeUnit.SECONDS),
                         "All 50 callers must be ready before starting the contention test");
                 startCallers.countDown();
-                assertTrue(admittedRequestsStarted.await(5, TimeUnit.SECONDS),
-                        "Admitted calls must be executing downstream before testing rejection");
+                assertTrue(admittedRequestsStarted.await(10, TimeUnit.SECONDS),
+                        "All 50 admitted calls must be executing downstream before testing rejection");
 
                 for (int i = 0; i < 30; i++) {
                     excessRequests.add(callers.submit(() -> {
