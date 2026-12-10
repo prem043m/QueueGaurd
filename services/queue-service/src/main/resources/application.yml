@@ -35,6 +35,9 @@ queueguard:
   visibility-timeout-ms: ${VISIBILITY_TIMEOUT_MS:60000}
   reaper-interval-ms: ${REAPER_INTERVAL_MS:15000}
   reconcile-interval-ms: ${RECONCILE_INTERVAL_MS:60000}
+  jwt:
+    secret: ${JWT_SECRET:queueguard-dev-secret-change-me-in-prod-01}
+    ttl-seconds: ${JWT_TTL_SECONDS:86400}
 
 logging:
   level:

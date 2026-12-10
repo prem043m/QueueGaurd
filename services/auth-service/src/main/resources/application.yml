@@ -31,6 +31,9 @@ queueguard:
   jwt:
     secret: ${JWT_SECRET:queueguard-dev-secret-change-me-in-prod-01}
     ttl-seconds: ${JWT_TTL_SECONDS:86400}
+  platform-admin:
+    bootstrap-email: ${PLATFORM_ADMIN_EMAIL:}
+    bootstrap-password: ${PLATFORM_ADMIN_PASSWORD:}
 
 logging:
   level:

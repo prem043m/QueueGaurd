@@ -117,6 +117,7 @@ analytics presented as platform-wide metrics (they are QMS-organization data).
 **Exit check:** role-scoped access verified against `Phase3Access.java`; charts render
 real API data only.
 
+
 ---
 
 ## M4 — Monitoring, Metrics Proxy, Service Health, Grafana Links + Fix S1

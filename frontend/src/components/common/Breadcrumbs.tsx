@@ -16,6 +16,14 @@ const SEGMENT_LABELS: Record<string, string> = {
   evaluations: 'Evaluations',
   analytics: 'Analytics',
   profile: 'My Profile',
+  monitoring: 'Monitoring',
+  microservices: 'Microservices',
+  admin: 'Platform Admin',
+  overview: 'System Overview',
+  workers: 'Workers',
+  'rate-limiting': 'Rate Limiting',
+  'audit-logs': 'Audit Logs',
+  'api-catalogue': 'API Catalogue',
   unauthorized: 'Access Denied',
 };
 

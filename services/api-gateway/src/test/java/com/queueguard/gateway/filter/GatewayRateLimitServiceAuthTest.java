@@ -146,7 +146,8 @@ class GatewayRateLimitServiceAuthTest {
                 mock(Tracer.class), mock(Propagator.class));
 
         assertNull(proxy.resolve("/api/ratelimit/check"));
-        assertNull(proxy.resolve("/api/ratelimit/ban/192.0.2.10"));
+        assertNull(proxy.resolve("/api/ratelimit/load"));
+        assertEquals("rate-limit-service", proxy.resolve("/api/ratelimit/ban/192.0.2.10").service());
         assertEquals("queue-service", proxy.resolve("/api/queues/orders").service());
     }
 }

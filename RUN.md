@@ -162,4 +162,112 @@ So your setup is:
 You don't lose anything when you do Ctrl+C on port-forward.
 
 
------------------------------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------------
+
+
+
+
+
+
+-------------------------------------------------------------------------------------------------
+
+Analyzed .env.example:L1-23
+Analyzed RUN.md:L1-80
+
+Here is the complete, beginner-friendly guide to running **QueueGuard** from scratch on Windows (PowerShell).
+
+You need **2 PowerShell terminals** (one for the Backend, one for the Frontend).
+
+> **Important Rule First:** Do **not** run Docker Compose and Kubernetes at the same time — both use port `8080` and will conflict. Below is the cleanest setup using **Docker Compose** (recommended because it builds the latest backend code and includes Prometheus/Grafana).
+
+---
+
+### One-Time Setup (Before Starting)
+
+1. **Start Docker Desktop** and wait until the bottom-left indicator says **Engine running**.
+2. Open a PowerShell terminal in the project folder and generate your local `.env` secrets file (only needed once if `.env` does not exist):
+   ```powershell
+   cd D:\QueueGaurd
+   pwsh -File .\scripts\setup-local-secrets.ps1 -GenerateJwtSecret
+   ```
+3. *(Optional — only if you want a `PLATFORM_ADMIN` account)*: Open `D:\QueueGaurd\.env` and add these two lines at the bottom (use your own password):
+   ```env
+   PLATFORM_ADMIN_EMAIL=admin@queueguard.local
+   PLATFORM_ADMIN_PASSWORD=ChangeMe123!
+   ```
+4. Install frontend packages (only needed once):
+   ```powershell
+   cd D:\QueueGaurd\frontend
+   npm install
+   ```
+
+---
+
+### Running the Project (2 Terminals)
+
+#### Terminal 1 — Backend (All 9 Core Services + Databases)
+Open **PowerShell Window 1** and run:
+```powershell
+cd D:\QueueGaurd
+docker compose up --build
+```
+*(If you also want Prometheus, Grafana, Loki, and Tempo running, use this instead:)*
+```powershell
+cd D:\QueueGaurd
+docker compose --profile observability up --build
+```
+Wait ~30–60 seconds until services finish starting. **Keep Terminal 1 open.**
+
+*(To verify the backend is ready without closing Terminal 1, you can open `http://localhost:8080/health` in your browser — it should show `{"status":"UP","service":"api-gateway",...}`.)*
+
+---
+
+#### Terminal 2 — Frontend (React + Vite UI)
+Open **PowerShell Window 2** and run:
+```powershell
+cd D:\QueueGaurd\frontend
+npm run dev
+```
+You will see:
+```text
+Local:   http://localhost:5173/
+```
+**Keep Terminal 2 open.**
+
+---
+
+### Open the App in Your Browser
+
+- **QueueGuard Web App:** [http://localhost:5173](http://localhost:5173)
+  - Click **Create account** to register a normal user, or sign in with your `PLATFORM_ADMIN_EMAIL` / `PLATFORM_ADMIN_PASSWORD` if you configured one.
+  - After registering, go to **Organizations** to create your first organization (you automatically become `ORG_ADMIN` of that organization), or share your numeric **User ID** with another org's admin.
+- *(Optional, if you used `--profile observability`)*:
+  - **Prometheus:** [http://localhost:9090](http://localhost:9090)
+  - **Grafana:** [http://localhost:3000](http://localhost:3000) (anonymous login is disabled; default local Grafana login is `admin` / `admin`)
+
+---
+
+### How to Stop Everything Cleanly
+
+1. In **Terminal 2** (Frontend): press `Ctrl + C`.
+2. In **Terminal 1** (Backend): press `Ctrl + C`, then run:
+   ```powershell
+   docker compose --profile observability down
+   ```
+   *(Your database data is saved in Docker volumes, so you won't lose your accounts/organizations unless you add `-v`.)*
+
+---
+
+### Alternative: If You Want to Use Kubernetes Instead of Docker Compose
+
+If you prefer Kubernetes (Docker Desktop K8s), **stop Compose first** (`docker compose --profile observability down`), then use **2 terminals**:
+- **Terminal 1:**
+  ```powershell
+  kubectl port-forward -n queueguard service/api-gateway 8080:80
+  ```
+- **Terminal 2:**
+  ```powershell
+  cd D:\QueueGaurd\frontend
+  npm run dev
+  ```
+- Open **[http://localhost:5173](http://localhost:5173)**. *(Note: your current K8s pods are running older `1.0.0` images from before M4/M5, so rebuild the service images before using K8s if you need the M4/M5 endpoints.)*

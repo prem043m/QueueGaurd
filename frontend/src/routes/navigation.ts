@@ -17,7 +17,13 @@ export interface NavItem {
     | 'UserCheck'
     | 'ClipboardCheck'
     | 'BarChart3'
-    | 'UserCircle';
+    | 'UserCircle'
+    | 'Activity'
+    | 'Server'
+    | 'Cpu'
+    | 'ShieldAlert'
+    | 'FileSearch'
+    | 'BookOpen';
   allowedRoles?: OrganizationRole[];
   requiresOrg?: boolean;
   milestoneTag?: 'M2' | 'M3';
@@ -68,7 +74,6 @@ export const ORGANIZATION_NAV_ITEMS: NavItem[] = [
     icon: 'Briefcase',
     requiresOrg: true,
     allowedRoles: ['ORG_ADMIN', 'QUEUE_MANAGER', 'MEMBER'],
-    milestoneTag: 'M3',
   },
   {
     label: 'Applications',
@@ -76,7 +81,6 @@ export const ORGANIZATION_NAV_ITEMS: NavItem[] = [
     icon: 'FileText',
     requiresOrg: true,
     allowedRoles: ['ORG_ADMIN', 'QUEUE_MANAGER', 'MEMBER'],
-    milestoneTag: 'M3',
   },
   {
     label: 'Interview Rounds',
@@ -84,7 +88,6 @@ export const ORGANIZATION_NAV_ITEMS: NavItem[] = [
     icon: 'CalendarRange',
     requiresOrg: true,
     allowedRoles: ['ORG_ADMIN', 'QUEUE_MANAGER', 'INTERVIEWER', 'MEMBER'],
-    milestoneTag: 'M3',
   },
   {
     label: 'Assignments',
@@ -92,7 +95,6 @@ export const ORGANIZATION_NAV_ITEMS: NavItem[] = [
     icon: 'UserCheck',
     requiresOrg: true,
     allowedRoles: ['ORG_ADMIN', 'QUEUE_MANAGER', 'INTERVIEWER'],
-    milestoneTag: 'M3',
   },
   {
     label: 'Evaluations',
@@ -100,7 +102,6 @@ export const ORGANIZATION_NAV_ITEMS: NavItem[] = [
     icon: 'ClipboardCheck',
     requiresOrg: true,
     allowedRoles: ['ORG_ADMIN', 'QUEUE_MANAGER', 'INTERVIEWER'],
-    milestoneTag: 'M3',
   },
   {
     label: 'Analytics',
@@ -108,7 +109,6 @@ export const ORGANIZATION_NAV_ITEMS: NavItem[] = [
     icon: 'BarChart3',
     requiresOrg: true,
     allowedRoles: ['ORG_ADMIN', 'QUEUE_MANAGER'],
-    milestoneTag: 'M3',
   },
   {
     label: 'My Profile',
@@ -116,7 +116,54 @@ export const ORGANIZATION_NAV_ITEMS: NavItem[] = [
     icon: 'UserCircle',
     requiresOrg: true,
     allowedRoles: ['MEMBER'],
-    milestoneTag: 'M3',
+  },
+  {
+    label: 'Monitoring',
+    path: ROUTES.MONITORING,
+    icon: 'Activity',
+  },
+  {
+    label: 'Microservices',
+    path: ROUTES.MICROSERVICES,
+    icon: 'Server',
+  },
+];
+
+export const PLATFORM_ADMIN_NAV_ITEMS: NavItem[] = [
+  {
+    label: 'System Overview',
+    path: ROUTES.ADMIN_OVERVIEW,
+    icon: 'LayoutDashboard',
+  },
+  {
+    label: 'Global Organizations',
+    path: ROUTES.ADMIN_ORGANIZATIONS,
+    icon: 'Building2',
+  },
+  {
+    label: 'Global Users',
+    path: ROUTES.ADMIN_USERS,
+    icon: 'Users',
+  },
+  {
+    label: 'Workers',
+    path: ROUTES.ADMIN_WORKERS,
+    icon: 'Cpu',
+  },
+  {
+    label: 'Rate Limiting',
+    path: ROUTES.ADMIN_RATE_LIMITING,
+    icon: 'ShieldAlert',
+  },
+  {
+    label: 'Audit Logs',
+    path: ROUTES.ADMIN_AUDIT_LOGS,
+    icon: 'FileSearch',
+  },
+  {
+    label: 'API Catalogue',
+    path: ROUTES.ADMIN_API_CATALOGUE,
+    icon: 'BookOpen',
   },
 ];
 

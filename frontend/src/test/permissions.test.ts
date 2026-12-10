@@ -34,13 +34,18 @@ describe('permissions helpers', () => {
 });
 
 describe('role-aware navigation filtering', () => {
-  it('shows only Dashboard and Organizations when no active organization is selected', () => {
+  it('shows only non-org-scoped items when no active organization is selected', () => {
     const items = filterNavItemsForRoles(
       ORGANIZATION_NAV_ITEMS,
       false,
       ['ORG_ADMIN'],
     );
-    expect(items.map((i) => i.label)).toEqual(['Dashboard', 'Organizations']);
+    expect(items.map((i) => i.label)).toEqual([
+      'Dashboard',
+      'Organizations',
+      'Monitoring',
+      'Microservices',
+    ]);
   });
 
   it('hides Members, Operator Console, and Analytics from MEMBER-only users', () => {

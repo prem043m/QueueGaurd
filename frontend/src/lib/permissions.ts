@@ -1,4 +1,9 @@
+import type { UserResponse } from '@/types/auth';
 import type { OrganizationRole } from '@/types/organization';
+
+export function isPlatformAdmin(user: UserResponse | null | undefined): boolean {
+  return user?.platformRole === 'PLATFORM_ADMIN';
+}
 
 /**
  * UX-only role helpers derived from verified QMS backend rules
@@ -31,4 +36,28 @@ export function isInterviewer(roles?: OrganizationRole[]): boolean {
 
 export function isMember(roles?: OrganizationRole[]): boolean {
   return hasAnyRole(roles, ['MEMBER']);
+}
+
+export type CandidateRoundDecisionAction =
+  | 'qualify'
+  | 'disqualify'
+  | 'select'
+  | 'hold';
+
+/**
+ * Matches CandidateRoundService.requireDecisionAccess:
+ * - ORG_ADMIN / QUEUE_MANAGER may record any decision including 'select' (SELECTED).
+ * - INTERVIEWER (with active assignment) may record 'qualify', 'disqualify', or 'hold',
+ *   but NEVER 'select' (SELECTED).
+ */
+export function allowedCandidateRoundDecisions(
+  roles?: OrganizationRole[],
+): CandidateRoundDecisionAction[] {
+  if (isDriveOrQueueManager(roles)) {
+    return ['qualify', 'disqualify', 'select', 'hold'];
+  }
+  if (isInterviewer(roles)) {
+    return ['qualify', 'disqualify', 'hold'];
+  }
+  return [];
 }

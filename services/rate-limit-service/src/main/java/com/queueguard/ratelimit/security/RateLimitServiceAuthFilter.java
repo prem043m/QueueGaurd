@@ -2,11 +2,13 @@ package com.queueguard.ratelimit.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.queueguard.common.dto.ApiResponse;
+import com.queueguard.common.security.JwtUtil;
 import com.queueguard.common.security.ServiceJwtUtil;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -31,12 +33,25 @@ public class RateLimitServiceAuthFilter extends OncePerRequestFilter {
     private final ObjectMapper mapper = new ObjectMapper();
     private final PublicKey gatewayPublicKey;
     private final PublicKey monitorPublicKey;
+    private final JwtUtil userJwt;
 
+    public RateLimitServiceAuthFilter(String gatewayPublicKey, String monitorPublicKey) {
+        this(gatewayPublicKey, monitorPublicKey, null);
+    }
+
+    @Autowired
     public RateLimitServiceAuthFilter(
             @Value("${queueguard.ratelimit.service-auth.gateway-public-key:}") String gatewayPublicKey,
-            @Value("${queueguard.ratelimit.service-auth.monitor-public-key:}") String monitorPublicKey) {
+            @Value("${queueguard.ratelimit.service-auth.monitor-public-key:}") String monitorPublicKey,
+            @Value("${queueguard.jwt.secret:queueguard-dev-secret-change-me-in-prod-01}") String jwtSecret,
+            @Value("${queueguard.jwt.ttl-seconds:86400}") long jwtTtlSeconds) {
+        this(gatewayPublicKey, monitorPublicKey, new JwtUtil(jwtSecret, jwtTtlSeconds));
+    }
+
+    public RateLimitServiceAuthFilter(String gatewayPublicKey, String monitorPublicKey, JwtUtil userJwt) {
         this.gatewayPublicKey = parseKey(gatewayPublicKey);
         this.monitorPublicKey = parseKey(monitorPublicKey);
+        this.userJwt = userJwt;
     }
 
     @Override
@@ -63,7 +78,43 @@ public class RateLimitServiceAuthFilter extends OncePerRequestFilter {
             return;
         }
 
+        // S4: Admin management endpoints require PLATFORM_ADMIN user JWT
+        if (isAdminManagementRoute(method, path)) {
+            if (userJwt == null) {
+                deny(response, HttpServletResponse.SC_UNAUTHORIZED, "Authentication required");
+                return;
+            }
+            String authorization = request.getHeader("Authorization");
+            if (authorization == null || !authorization.startsWith("Bearer ")) {
+                deny(response, HttpServletResponse.SC_UNAUTHORIZED, "Missing bearer token");
+                return;
+            }
+            try {
+                JwtUtil.JwtClaims claims = userJwt.validate(authorization.substring("Bearer ".length()));
+                if (!JwtUtil.isPlatformAdmin(claims)) {
+                    deny(response, HttpServletResponse.SC_FORBIDDEN, "PLATFORM_ADMIN role required");
+                    return;
+                }
+                chain.doFilter(request, response);
+            } catch (IllegalArgumentException e) {
+                deny(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid token");
+            }
+            return;
+        }
+
         deny(response, HttpServletResponse.SC_FORBIDDEN, "Operation is not enabled");
+    }
+
+    private static boolean isAdminManagementRoute(String method, String path) {
+        if ("GET".equals(method) && ("/ratelimit/adaptive".equals(path)
+                || "/ratelimit/bans".equals(path)
+                || path.startsWith("/ratelimit/ips/"))) {
+            return true;
+        }
+        if ("POST".equals(method) && path.startsWith("/ratelimit/ban/")) {
+            return true;
+        }
+        return "DELETE".equals(method) && path.startsWith("/ratelimit/bans/");
     }
 
     private void authorize(HttpServletRequest request, HttpServletResponse response, FilterChain chain,

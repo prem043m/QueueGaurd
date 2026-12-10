@@ -1,18 +1,24 @@
 import { useMemo } from 'react';
 import {
+  Activity,
   BarChart3,
+  BookOpen,
   Briefcase,
   Building2,
   CalendarRange,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  Cpu,
+  FileSearch,
   FileText,
   Headset,
   LayoutDashboard,
   ListOrdered,
   LogOut,
   Menu,
+  Server,
+  ShieldAlert,
   ShieldCheck,
   Ticket,
   UserCheck,
@@ -31,10 +37,12 @@ import { useAuth } from '@/hooks/useAuth';
 import { useOrganization } from '@/hooks/useOrganization';
 import { ROUTES } from '@/lib/constants';
 import { formatRoleBadge } from '@/lib/format';
+import { isPlatformAdmin } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import {
   filterNavItemsForRoles,
   ORGANIZATION_NAV_ITEMS,
+  PLATFORM_ADMIN_NAV_ITEMS,
   type NavItem,
 } from '@/routes/navigation';
 
@@ -52,6 +60,12 @@ const ICONS: Record<NavItem['icon'], typeof LayoutDashboard> = {
   ClipboardCheck,
   BarChart3,
   UserCircle,
+  Activity,
+  Server,
+  Cpu,
+  ShieldAlert,
+  FileSearch,
+  BookOpen,
 };
 
 export function OrganizationLayout() {
@@ -91,7 +105,7 @@ export function OrganizationLayout() {
   };
 
   const renderNavLinks = (collapsed: boolean, onNavigate?: () => void) => (
-    <nav aria-label="Organization navigation" className="flex-1 space-y-1 p-2">
+    <nav aria-label="Organization navigation" className="flex-1 space-y-1 p-2 overflow-y-auto">
       {visibleNavItems.map((item) => {
         const Icon = ICONS[item.icon];
         return (
@@ -127,11 +141,54 @@ export function OrganizationLayout() {
           </NavLink>
         );
       })}
+
+      {isPlatformAdmin(user) ? (
+        <div className="pt-4">
+          {!collapsed ? (
+            <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Platform Operations
+            </p>
+          ) : (
+            <div className="my-2 border-t" />
+          )}
+          {PLATFORM_ADMIN_NAV_ITEMS.map((item) => {
+            const Icon = ICONS[item.icon];
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                onClick={onNavigate}
+                className={({ isActive }) =>
+                  cn(
+                    'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                    isActive
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                    collapsed && 'justify-center px-2',
+                  )
+                }
+                title={collapsed ? item.label : undefined}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                {!collapsed ? (
+                  <span className="flex-1 truncate">{item.label}</span>
+                ) : null}
+              </NavLink>
+            );
+          })}
+        </div>
+      ) : null}
     </nav>
   );
 
   return (
     <div className="flex min-h-screen bg-background">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+      >
+        Skip to main content
+      </a>
       {/* Desktop collapsible sidebar */}
       <aside
         className={cn(
@@ -310,7 +367,7 @@ export function OrganizationLayout() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6">
+        <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 focus:outline-none">
           <motion.div
             key={location.pathname}
             initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}

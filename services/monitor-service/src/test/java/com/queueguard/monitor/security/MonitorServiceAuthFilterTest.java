@@ -1,5 +1,6 @@
 package com.queueguard.monitor.security;
 
+import com.queueguard.common.security.JwtUtil;
 import com.queueguard.common.security.ServiceJwtUtil;
 import com.queueguard.monitor.entity.MonitorEntities.MetricSample;
 import com.queueguard.monitor.service.MonitorService;
@@ -89,6 +90,32 @@ class MonitorServiceAuthFilterTest {
         sample.setService("rate-limit-service");
 
         assertEquals(403, controller.record(sample, request).getStatusCode().value());
+    }
+
+    @Test
+    void s1RequiresUserJwtOnMonitorGetEndpoints() throws Exception {
+        KeyPair workerKeys = generateKeys();
+        JwtUtil jwtUtil = new JwtUtil("queueguard-test-secret-key-12345", 3600);
+        MonitorServiceAuthFilter filter = new MonitorServiceAuthFilter(
+                Base64.getEncoder().encodeToString(workerKeys.getPublic().getEncoded()),
+                jwtUtil);
+
+        MockHttpServletRequest unauthReq = new MockHttpServletRequest("GET", "/monitor/health-overview");
+        unauthReq.setRequestURI("/monitor/health-overview");
+        MockHttpServletResponse unauthRes = new MockHttpServletResponse();
+        AtomicBoolean invoked = new AtomicBoolean();
+        filter.doFilter(unauthReq, unauthRes, (req, res) -> invoked.set(true));
+        assertFalse(invoked.get());
+        assertEquals(401, unauthRes.getStatus());
+
+        String validUserToken = jwtUtil.issue("user@example.com", Map.of("uid", "1"));
+        MockHttpServletRequest authReq = new MockHttpServletRequest("GET", "/monitor/health-overview");
+        authReq.setRequestURI("/monitor/health-overview");
+        authReq.addHeader("Authorization", "Bearer " + validUserToken);
+        MockHttpServletResponse authRes = new MockHttpServletResponse();
+        filter.doFilter(authReq, authRes, (req, res) -> invoked.set(true));
+        assertTrue(invoked.get());
+        assertEquals(200, authRes.getStatus());
     }
 
     private static void assertRejected(MonitorServiceAuthFilter filter, String authorization) throws Exception {

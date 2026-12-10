@@ -26,6 +26,11 @@ queueguard:
   queue-url: ${QUEUE_SERVICE_URL:http://localhost:8082}
   probe-interval-ms: ${MONITOR_PROBE_INTERVAL_MS:10000}
   cleanup-interval-ms: ${MONITOR_CLEANUP_INTERVAL_MS:3600000}
+  jwt:
+    secret: ${JWT_SECRET:queueguard-dev-secret-change-me-in-prod-01}
+    ttl-seconds: ${JWT_TTL_SECONDS:86400}
+  prometheus:
+    url: ${PROMETHEUS_URL:http://localhost:9090}
 
 logging:
   level:

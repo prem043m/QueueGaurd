@@ -109,6 +109,11 @@ public final class JwtUtil {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
     }
 
+    /** Returns true if the validated token carries the PLATFORM_ADMIN authority claim. */
+    public static boolean isPlatformAdmin(JwtClaims claims) {
+        return claims != null && "PLATFORM_ADMIN".equals(claims.raw().path("platformRole").asText());
+    }
+
     /** Immutable view of validated token claims. */
     public record JwtClaims(String subject, String email, long expiresAtEpochSec, JsonNode raw) {
     }

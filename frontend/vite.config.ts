@@ -22,12 +22,17 @@ export default defineConfig({
         target: gatewayTarget,
         changeOrigin: true,
       },
+      '/monitor': {
+        target: gatewayTarget,
+        changeOrigin: true,
+      },
     },
   },
   test: {
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    include: ['src/test/**/*.test.{ts,tsx}'],
     css: true,
   },
 });

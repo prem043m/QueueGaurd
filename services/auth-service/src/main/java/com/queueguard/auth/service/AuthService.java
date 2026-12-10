@@ -14,6 +14,7 @@ import com.queueguard.common.security.PasswordHasher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -37,6 +38,7 @@ public class AuthService {
         user.setEmail(email);
         user.setPasswordHash(PasswordHasher.hash(req.password()));
         user.setDisplayName(req.displayName().trim());
+        user.setPlatformRole("USER");
         users.save(user);
         return tokenFor(user);
     }
@@ -58,15 +60,25 @@ public class AuthService {
         return toResponse(user);
     }
 
+    @Transactional(readOnly = true)
+    public List<UserResponse> listUsers(String query) {
+        String q = query == null ? "" : query.trim();
+        List<UserAccount> found = q.isEmpty()
+                ? users.findTop100ByOrderByCreatedAtDesc()
+                : users.findTop100ByEmailContainingIgnoreCaseOrDisplayNameContainingIgnoreCaseOrderByCreatedAtDesc(q, q);
+        return found.stream().map(this::toResponse).toList();
+    }
+
     private AuthResponse tokenFor(UserAccount user) {
+        String role = user.getPlatformRole();
         String token = jwt.issue(
                 user.getEmail(),
-                Map.of("uid", String.valueOf(user.getId()), "name", user.getDisplayName())
+                Map.of("uid", String.valueOf(user.getId()), "name", user.getDisplayName(), "platformRole", role)
         );
         return new AuthResponse(token, jwt.ttlSeconds(), toResponse(user));
     }
 
     private UserResponse toResponse(UserAccount u) {
-        return new UserResponse(u.getId(), u.getEmail(), u.getDisplayName(), u.getCreatedAt().toString());
+        return new UserResponse(u.getId(), u.getEmail(), u.getDisplayName(), u.getPlatformRole(), u.getCreatedAt().toString());
     }
 }

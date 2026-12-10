@@ -4,14 +4,30 @@ import { OrganizationLayout } from '@/layouts/OrganizationLayout';
 import { ROUTES } from '@/lib/constants';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { ApiCataloguePage } from '@/pages/admin/ApiCataloguePage';
+import { AuditLogsPage } from '@/pages/admin/AuditLogsPage';
+import { GlobalOrganizationsPage } from '@/pages/admin/GlobalOrganizationsPage';
+import { GlobalUsersPage } from '@/pages/admin/GlobalUsersPage';
+import { PlatformOverviewPage } from '@/pages/admin/PlatformOverviewPage';
+import { RateLimitingPage } from '@/pages/admin/RateLimitingPage';
+import { WorkersControlPage } from '@/pages/admin/WorkersControlPage';
+import { ApplicationsPage } from '@/pages/drives/ApplicationsPage';
+import { DrivesPage } from '@/pages/drives/DrivesPage';
+import { AssignmentsPage } from '@/pages/interviews/AssignmentsPage';
+import { EvaluationsPage } from '@/pages/interviews/EvaluationsPage';
+import { InterviewRoundsPage } from '@/pages/interviews/InterviewRoundsPage';
+import { MicroservicesPage } from '@/pages/monitoring/MicroservicesPage';
+import { MonitoringPage } from '@/pages/monitoring/MonitoringPage';
+import { AnalyticsPage } from '@/pages/organization/AnalyticsPage';
 import { DashboardPage } from '@/pages/organization/DashboardPage';
 import { MembersPage } from '@/pages/organization/MembersPage';
 import { OperatorConsolePage } from '@/pages/organization/OperatorConsolePage';
 import { OrganizationsPage } from '@/pages/organization/OrganizationsPage';
+import { ProfilePage } from '@/pages/organization/ProfilePage';
 import { QueueEntriesPage } from '@/pages/organization/QueueEntriesPage';
 import { QueuesPage } from '@/pages/organization/QueuesPage';
-import { UpcomingPage } from '@/pages/organization/UpcomingPage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
+import { PlatformAdminRoute } from '@/routes/PlatformAdminRoute';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { RoleRoute } from '@/routes/RoleRoute';
 
@@ -27,6 +43,8 @@ export function AppRoutes() {
         <Route element={<OrganizationLayout />}>
           <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
           <Route path={ROUTES.ORGANIZATIONS} element={<OrganizationsPage />} />
+          <Route path={ROUTES.MONITORING} element={<MonitoringPage />} />
+          <Route path={ROUTES.MICROSERVICES} element={<MicroservicesPage />} />
           <Route path={ROUTES.UNAUTHORIZED} element={<UnauthorizedPage />} />
 
           {/* M2 Organization Portal Core Routes (role-guarded UX) */}
@@ -63,7 +81,7 @@ export function AppRoutes() {
             />
           </Route>
 
-          {/* M3 Upcoming Routes (role-guarded UX) */}
+          {/* M3 Recruitment & Interview Workflows (role-guarded UX) */}
           <Route
             element={
               <RoleRoute
@@ -71,26 +89,8 @@ export function AppRoutes() {
               />
             }
           >
-            <Route
-              path={ROUTES.DRIVES}
-              element={
-                <UpcomingPage
-                  title="Placement Drives"
-                  milestone="M3"
-                  description="Placement drive creation, capacity management, and lifecycle transitions will be implemented in Milestone 3."
-                />
-              }
-            />
-            <Route
-              path={ROUTES.APPLICATIONS}
-              element={
-                <UpcomingPage
-                  title="Applications"
-                  milestone="M3"
-                  description="Candidate drive applications, eligibility checks, and acceptance/withdrawal workflows will be implemented in Milestone 3."
-                />
-              }
-            />
+            <Route path={ROUTES.DRIVES} element={<DrivesPage />} />
+            <Route path={ROUTES.APPLICATIONS} element={<ApplicationsPage />} />
           </Route>
 
           <Route
@@ -105,16 +105,7 @@ export function AppRoutes() {
               />
             }
           >
-            <Route
-              path={ROUTES.ROUNDS}
-              element={
-                <UpcomingPage
-                  title="Interview Rounds"
-                  milestone="M3"
-                  description="Interview round scheduling, status transitions, and candidate round progression will be implemented in Milestone 3."
-                />
-              }
-            />
+            <Route path={ROUTES.ROUNDS} element={<InterviewRoundsPage />} />
           </Route>
 
           <Route
@@ -124,53 +115,46 @@ export function AppRoutes() {
               />
             }
           >
-            <Route
-              path={ROUTES.ASSIGNMENTS}
-              element={
-                <UpcomingPage
-                  title="Interviewer Assignments"
-                  milestone="M3"
-                  description="Panel assignments and personal interviewer assignment views will be implemented in Milestone 3."
-                />
-              }
-            />
-            <Route
-              path={ROUTES.EVALUATIONS}
-              element={
-                <UpcomingPage
-                  title="Evaluations"
-                  milestone="M3"
-                  description="Candidate round evaluations and scoring rubrics will be implemented in Milestone 3."
-                />
-              }
-            />
+            <Route path={ROUTES.ASSIGNMENTS} element={<AssignmentsPage />} />
+            <Route path={ROUTES.EVALUATIONS} element={<EvaluationsPage />} />
           </Route>
 
           <Route
             element={<RoleRoute allowedRoles={['ORG_ADMIN', 'QUEUE_MANAGER']} />}
           >
-            <Route
-              path={ROUTES.ANALYTICS}
-              element={
-                <UpcomingPage
-                  title="Organization Analytics"
-                  milestone="M3"
-                  description="QMS organization overview, funnel, department, workload, and round progression charts will be implemented in Milestone 3."
-                />
-              }
-            />
+            <Route path={ROUTES.ANALYTICS} element={<AnalyticsPage />} />
           </Route>
 
           <Route element={<RoleRoute allowedRoles={['MEMBER']} />}>
+            <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
+          </Route>
+
+          {/* M5 Platform Operations Console (PLATFORM_ADMIN only) */}
+          <Route element={<PlatformAdminRoute />}>
             <Route
-              path={ROUTES.PROFILE}
-              element={
-                <UpcomingPage
-                  title="My Candidate Profile"
-                  milestone="M3"
-                  description="Candidate profile creation and management will be implemented in Milestone 3."
-                />
-              }
+              path={ROUTES.ADMIN_OVERVIEW}
+              element={<PlatformOverviewPage />}
+            />
+            <Route
+              path={ROUTES.ADMIN_ORGANIZATIONS}
+              element={<GlobalOrganizationsPage />}
+            />
+            <Route path={ROUTES.ADMIN_USERS} element={<GlobalUsersPage />} />
+            <Route
+              path={ROUTES.ADMIN_WORKERS}
+              element={<WorkersControlPage />}
+            />
+            <Route
+              path={ROUTES.ADMIN_RATE_LIMITING}
+              element={<RateLimitingPage />}
+            />
+            <Route
+              path={ROUTES.ADMIN_AUDIT_LOGS}
+              element={<AuditLogsPage />}
+            />
+            <Route
+              path={ROUTES.ADMIN_API_CATALOGUE}
+              element={<ApiCataloguePage />}
             />
           </Route>
         </Route>

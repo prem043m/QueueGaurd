@@ -218,7 +218,8 @@ public class ProxyClient {
         }
         if (path.startsWith("/api")) {
             String rest = path.substring(4); // drop "/api"
-            if (rest.equals("/ratelimit") || rest.startsWith("/ratelimit/")) return null;
+            if (rest.equals("/ratelimit/check") || rest.equals("/ratelimit/load")) return null;
+            if (rest.equals("/ratelimit") || rest.startsWith("/ratelimit/")) return new Route("rate-limit-service", rateLimitUrl + rest);
             if (rest.startsWith("/auth")) return new Route("auth-service", authUrl + rest);
             if (rest.startsWith("/queues") || rest.startsWith("/messages")) return new Route("queue-service", queueUrl + rest);
             if (rest.startsWith("/workers")) return new Route("worker-service", workerUrl + rest);

@@ -42,6 +42,9 @@ queueguard:
     service-auth:
       gateway-public-key: ${RATE_LIMIT_GATEWAY_PUBLIC_KEY:}
       monitor-public-key: ${RATE_LIMIT_MONITOR_PUBLIC_KEY:}
+  jwt:
+    secret: ${JWT_SECRET:queueguard-dev-secret-change-me-in-prod-01}
+    ttl-seconds: ${JWT_TTL_SECONDS:86400}
 
 logging:
   level:

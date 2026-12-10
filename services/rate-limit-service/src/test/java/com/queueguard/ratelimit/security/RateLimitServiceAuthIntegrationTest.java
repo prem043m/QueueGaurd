@@ -173,29 +173,29 @@ class RateLimitServiceAuthIntegrationTest {
     }
 
     @Test
-    void administrativeInformationAndMutationRemainDisabledForAllCallers() throws Exception {
-        assertEquals(HttpStatus.FORBIDDEN, get("/ratelimit/adaptive", null).getStatusCode());
-        assertEquals(HttpStatus.FORBIDDEN, get("/ratelimit/bans", null).getStatusCode());
-        assertEquals(HttpStatus.FORBIDDEN, get("/ratelimit/ips/192.0.2.10", null).getStatusCode());
-        assertEquals(HttpStatus.FORBIDDEN, post("/ratelimit/ban/192.0.2.10", "{}", null).getStatusCode());
-        assertEquals(HttpStatus.FORBIDDEN,
+    void administrativeInformationAndMutationRequirePlatformAdminAuth() throws Exception {
+        assertEquals(HttpStatus.UNAUTHORIZED, get("/ratelimit/adaptive", null).getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, get("/ratelimit/bans", null).getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, get("/ratelimit/ips/192.0.2.10", null).getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, post("/ratelimit/ban/192.0.2.10", "{}", null).getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED,
                 exchange("/ratelimit/bans/192.0.2.10", HttpMethod.DELETE, null, null).getStatusCode());
 
         String ordinaryUserJwt = new JwtUtil("ordinary-user-test-secret-123", 3600)
                 .issue("person@example.test", Map.of("uid", "user-7"));
-        assertEquals(HttpStatus.FORBIDDEN,
+        assertEquals(HttpStatus.UNAUTHORIZED,
                 get("/ratelimit/adaptive", ordinaryUserJwt).getStatusCode());
-        assertEquals(HttpStatus.FORBIDDEN, get("/ratelimit/bans", ordinaryUserJwt).getStatusCode());
-        assertEquals(HttpStatus.FORBIDDEN,
+        assertEquals(HttpStatus.UNAUTHORIZED, get("/ratelimit/bans", ordinaryUserJwt).getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED,
                 get("/ratelimit/ips/192.0.2.10", ordinaryUserJwt).getStatusCode());
-        assertEquals(HttpStatus.FORBIDDEN,
+        assertEquals(HttpStatus.UNAUTHORIZED,
                 post("/ratelimit/ban/192.0.2.10", "{}", ordinaryUserJwt).getStatusCode());
-        assertEquals(HttpStatus.FORBIDDEN, exchange(
+        assertEquals(HttpStatus.UNAUTHORIZED, exchange(
                 "/ratelimit/bans/192.0.2.10", HttpMethod.DELETE, null, ordinaryUserJwt).getStatusCode());
-        assertEquals(HttpStatus.FORBIDDEN,
+        assertEquals(HttpStatus.UNAUTHORIZED,
                 get("/ratelimit/ips/192.0.2.10", gatewayToken("ratelimit:check", trustedIdentity()))
                         .getStatusCode());
-        assertEquals(HttpStatus.FORBIDDEN,
+        assertEquals(HttpStatus.UNAUTHORIZED,
                 post("/ratelimit/ban/192.0.2.10", "{}", monitorToken("ratelimit:load")).getStatusCode());
 
         verifyNoRateLimitOperation();

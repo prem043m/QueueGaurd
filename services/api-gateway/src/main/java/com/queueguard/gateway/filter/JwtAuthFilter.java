@@ -17,7 +17,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.Set;
 
-/** Enforces JWT authentication on /api and /v1 routes except the public /api auth routes. */
+/** Enforces JWT authentication on /api, /v1, and /monitor routes except the public /api auth routes. */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class JwtAuthFilter extends OncePerRequestFilter {
@@ -37,7 +37,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return !path.startsWith("/api") && !path.startsWith("/v1");
+        return !path.startsWith("/api") && !path.startsWith("/v1") && !path.startsWith("/monitor");
     }
 
     @Override
@@ -60,6 +60,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     claims.raw().path("uid").asText(claims.subject()));
             request.setAttribute(RequestContextFilter.ATTR_USER_EMAIL,
                     claims.email() != null ? claims.email() : claims.subject());
+            request.setAttribute("qg.platformRole",
+                    JwtUtil.isPlatformAdmin(claims) ? "PLATFORM_ADMIN" : "USER");
             com.fasterxml.jackson.databind.JsonNode orgClaim = claims.raw().path("orgId");
             if (!orgClaim.isMissingNode() && !orgClaim.isNull() && !orgClaim.asText().isBlank()) {
                 request.setAttribute(RequestContextFilter.ATTR_ORG_ID, orgClaim.asText());
