@@ -31,6 +31,7 @@
 
   <properties>
     <resilience4j.version>2.2.0</resilience4j.version>
+    <testcontainers.version>1.21.4</testcontainers.version>
     <java.version>17</java.version>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
