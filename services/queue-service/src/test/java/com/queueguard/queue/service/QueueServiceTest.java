@@ -16,6 +16,7 @@ import com.queueguard.queue.repo.QueueDefRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.mockito.ArgumentCaptor;
 
 import java.lang.reflect.Field;
@@ -81,6 +82,37 @@ class QueueServiceTest {
                 .tag("result", "duplicate_enqueue").counter().count());
         assertEquals(1, meterRegistry.get("queueguard.queue.operation.duration")
                 .tag("operation", "enqueue").timer().count());
+    }
+
+
+    @Test
+    void enqueueConcurrentInsertConflictResolvesExistingMessage() throws Exception {
+        QueueDef queue = queue("interviews");
+        when(queues.findByName("interviews")).thenReturn(Optional.of(queue));
+
+        IdempotentMessageInserter mockInserter = mock(IdempotentMessageInserter.class);
+        QueueService testService = new QueueService(queues, messages, mockInserter, readyQueue, 60_000, meterRegistry, clock);
+
+        Message existing = new Message();
+        set(existing, "id", "raced-message-id");
+        set(existing, "queueName", "interviews");
+        set(existing, "status", MessageStatus.PENDING);
+
+        when(mockInserter.findExisting("interviews", "registration-race"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(existing));
+
+        when(mockInserter.insert(any(Message.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate key value violates unique constraint idx_msg_idem"));
+
+        EnqueueResponse response = testService.enqueue("interviews",
+                new EnqueueRequest("{\"student\":100}", 5, "registration-race", 0L));
+
+        assertEquals("raced-message-id", response.messageId());
+        assertTrue(response.duplicate());
+        verify(readyQueue, never()).push(any(), any(), anyInt(), any());
+        assertEquals(1.0, meterRegistry.get("queueguard.queue.messages")
+                .tag("result", "duplicate_enqueue_race_resolved").counter().count());
     }
 
     @Test

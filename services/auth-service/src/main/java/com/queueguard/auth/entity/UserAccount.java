@@ -20,6 +20,9 @@ public class UserAccount {
     @Column(nullable = false, length = 120)
     private String displayName;
 
+    @Column(name = "platform_role", length = 32)
+    private String platformRole = "USER";
+
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -30,6 +33,8 @@ public class UserAccount {
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public String getDisplayName() { return displayName; }
     public void setDisplayName(String displayName) { this.displayName = displayName; }
+    public String getPlatformRole() { return platformRole != null ? platformRole : "USER"; }
+    public void setPlatformRole(String platformRole) { this.platformRole = platformRole; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }

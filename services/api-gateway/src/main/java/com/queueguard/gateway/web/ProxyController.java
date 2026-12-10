@@ -8,6 +8,7 @@ import com.queueguard.gateway.net.ProxyClient;
 import com.queueguard.gateway.net.ProxyClient.CircuitOpenException;
 import com.queueguard.gateway.net.ProxyClient.ProxyResponse;
 import com.queueguard.gateway.net.ProxyClient.Route;
+import io.github.resilience4j.bulkhead.BulkheadFullException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,12 +18,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
+import java.net.http.HttpTimeoutException;
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Catch-all reverse proxy. All /api/**, /monitor/** and / traffic is forwarded
- * to the owning microservice with identity + tracing headers injected.
+ * Catch-all reverse proxy. All /api/**, /v1/**, /monitor/** and / traffic is forwarded
+ * to the owning microservice with identity + tracing headers injected,
+ * backed by Resilience4j Bulkhead, Circuit Breaker, and dynamic retry policies.
  */
 @RestController
 public class ProxyController {
@@ -38,7 +41,7 @@ public class ProxyController {
         this.audit = audit;
     }
 
-    @RequestMapping({"/api/**", "/monitor/**", "/", "/index.html"})
+    @RequestMapping({"/api/**", "/v1/**", "/monitor/**", "/", "/index.html"})
     public ResponseEntity<byte[]> route(HttpServletRequest request) throws IOException {
         String path = request.getRequestURI();
         Route route = proxy.resolve(path);
@@ -78,6 +81,18 @@ public class ProxyController {
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(mapper.writeValueAsBytes(ApiResponse.fail(
                             "Service temporarily unavailable (circuit open): " + route.service())));
+        } catch (BulkheadFullException e) {
+            auditFailure(request, 503, "BULKHEAD_FULL");
+            return ResponseEntity.status(503)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(mapper.writeValueAsBytes(ApiResponse.fail(
+                            "Service temporarily overloaded (bulkhead full): " + route.service())));
+        } catch (HttpTimeoutException e) {
+            auditFailure(request, 504, "GATEWAY_TIMEOUT");
+            return ResponseEntity.status(504)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(mapper.writeValueAsBytes(ApiResponse.fail(
+                            "Gateway timeout communicating with: " + route.service())));
         } catch (Exception e) {
             log.warn("Proxy error towards {}: {}", route.service(), e.getMessage());
             auditFailure(request, 502, "UPSTREAM_ERROR");

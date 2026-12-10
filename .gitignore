@@ -51,3 +51,19 @@ docker-compose.override.yml
 # Local Docker and application data
 pgdata/
 redisdata/
+
+
+
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Build outputs
+frontend/dist/
+frontend/build/
+*.tsbuildinfo
+
+# Environment files
+.env
+.env.*
+!.env.example

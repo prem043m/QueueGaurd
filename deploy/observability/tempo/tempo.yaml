@@ -31,7 +31,6 @@ overrides:
       processors:
         - span-metrics
         - service-graphs
-        - local-blocks
 
 storage:
   trace:

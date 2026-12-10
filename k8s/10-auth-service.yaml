@@ -24,7 +24,7 @@ spec:
             - { containerPort: 8081, name: http }
           envFrom:
             - configMapRef: { name: queueguard-config }
-            - secretRef: { name: queueguard-secret }
+            - secretRef: { name: queueguard-runtime }
           env:
             - { name: SERVER_PORT, value: "8081" }
             - { name: DB_NAME, value: auth_db }

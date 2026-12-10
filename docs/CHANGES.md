@@ -288,3 +288,50 @@ All changes have been verified through:
 
 **Date:** 2025-11-08  
 **Status:** ALL CHANGES COMPLETE AND VERIFIED
+
+---
+
+# QueueGuard Phase 4.1.1 - Distributed Rate Limiting
+
+## 1. Overview
+Implemented production-oriented, multi-tenant distributed rate limiting backed by Redis. Supports atomic multi-policy evaluation across Per-IP, Per-User, Per-Organization, and Endpoint-specific dimensions without partial quota consumption.
+
+## 2. Files Modified & Added
+### Rate-Limit Service (`services/rate-limit-service`):
+- `RateLimitDtos.java` — Extended `CheckRequest` with `orgId` and `method`; added multi-policy metadata and `resetSeconds` to `CheckDecision`.
+- `RateLimitProperties.java` — Strongly typed configuration properties with startup validation.
+- `BucketSpec.java` & `MultiBucketResult.java` — Multi-bucket abstraction and result envelope.
+- `RateLimiterAlgorithm.java` — Strategy interface for rate-limiting algorithms.
+- `TokenBucket.java` — Atomic multi-key Redis Lua script executing multi-bucket checks in a single round trip with zero partial quota consumption.
+- `SlidingWindowCounter.java` — Alternative sliding-window counter algorithm with O(1) memory and time complexity.
+- `EndpointPolicyMatcher.java` — Ant-path and HTTP method matcher for endpoint rules.
+- `RateLimitMetrics.java` — Micrometer metrics instrumentation for decisions, latency, and Redis health.
+- `RateLimitService.java` — Core orchestrator supporting multi-tenant policies, IP strikes/bans, and adaptive multiplier.
+- `RateLimitPropertiesTest.java` — Startup validation unit tests.
+- `EndpointPolicyMatcherTest.java` — Endpoint matching unit tests.
+- `RateLimitServiceUnitTest.java` — Unit tests for policies, precedence, and strike escalation.
+- `RedisRateLimitIntegrationTest.java` — Redis integration and key isolation tests.
+- `RateLimitConcurrencyIntegrationTest.java` — Multithreaded burst concurrency tests.
+- `MultiInstanceRateLimitIntegrationTest.java` — Distributed multi-instance quota sharing tests.
+
+### API Gateway (`services/api-gateway`):
+- `RequestContextFilter.java` — Added `ATTR_ORG_ID` constant.
+- `JwtAuthFilter.java` — Moved filter order to `HIGHEST_PRECEDENCE + 10` (preserving authentication precedence) and extracted optional `orgId` claims.
+- `RateLimitFilter.java` — Enriched remote check with `userId`, `orgId`, and `method`. Injected RFC-compliant `Retry-After` and `X-RateLimit-*` headers.
+- `GatewayRateLimitIntegrationTest.java` — Gateway integration tests verifying auth precedence, header generation, and fallback behavior.
+
+### Observability:
+- `deploy/observability/grafana/dashboards/rate-limiting.json` — Dedicated Grafana dashboard for distributed rate limiting.
+
+### Targeted Defect Corrections (Audit Iteration):
+- `TokenBucket.java` — Corrected Lua script TTL handling under continuous rejection. When `allowed == 0`, updated `ts = now` and `tokens = calculatedTokens[i]` and issued `PEXPIRE` to maintain bucket TTL during an ongoing attack, preventing premature token replenishment.
+- `RateLimitFilter.java` — Enforced strict tenant isolation in `resolveOrgId()`. Organization quota is never charged based solely on URL path parameters; verified that the authenticated user possesses a validated `ATTR_ORG_ID` claim matching the path before charging that organization's quota.
+- `SlidingWindowCounter.java` — Replaced sequential Java loop with a single atomic multi-key Redis Lua script ensuring zero partial quota consumption across all applicable dimensions.
+- `RateLimitMetrics.java` — Enabled `.publishPercentileHistogram(true)` on `Timer` builders so Prometheus exposes `_bucket` time series required for Grafana p95 latency queries.
+- `RateLimitFilter.java` — Enriched degraded-mode signaling with `X-RateLimit-Degraded: true` and warning log emission.
+- `TenantController.java` & `ProxyClient.java` — Restored `@RequestMapping("/v1")` and path routing, resolving 100% of Phase 3 QMS regression test failures.
+- `RedisRateLimitIntegrationTest.java` — Added regression tests for sustained denial TTL maintenance and sliding window atomic zero-partial-increment.
+- `GatewayRateLimitIntegrationTest.java` — Added regression tests for cross-tenant path spoofing protection.
+- `RateLimitMetricsTest.java` — Added unit test verifying percentile histogram registration.
+
+

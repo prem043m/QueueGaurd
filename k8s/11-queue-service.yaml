@@ -24,10 +24,11 @@ spec:
             - { containerPort: 8082, name: http }
           envFrom:
             - configMapRef: { name: queueguard-config }
-            - secretRef: { name: queueguard-secret }
+            - secretRef: { name: queueguard-runtime }
           env:
             - { name: SERVER_PORT, value: "8082" }
             - { name: DB_NAME, value: queue_db }
+            - { name: QUEUE_BOOTSTRAP_DEFAULT_QUEUE, value: "true" }
           readinessProbe:
             httpGet: { path: /health, port: http }
             initialDelaySeconds: 20

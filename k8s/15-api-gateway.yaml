@@ -24,10 +24,15 @@ spec:
             - { containerPort: 8080, name: http }
           envFrom:
             - configMapRef: { name: queueguard-config }
-            - secretRef: { name: queueguard-secret }
+            - secretRef: { name: queueguard-runtime }
           env:
             - { name: SERVER_PORT, value: "8080" }
             - { name: DB_NAME, value: gateway_db }
+            - name: RATE_LIMIT_GATEWAY_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: queueguard-gateway-signing
+                  key: RATE_LIMIT_GATEWAY_PRIVATE_KEY
           readinessProbe:
             httpGet: { path: /health, port: http }
             initialDelaySeconds: 15
@@ -48,7 +53,7 @@ metadata:
   name: api-gateway
   namespace: queueguard
 spec:
-  type: LoadBalancer
+  type: ClusterIP
   selector: { app: api-gateway }
   ports:
     - { name: http, port: 80, targetPort: 8080 }

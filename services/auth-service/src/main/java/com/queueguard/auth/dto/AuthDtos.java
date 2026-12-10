@@ -20,7 +20,7 @@ public final class AuthDtos {
             @NotBlank String password) {
     }
 
-    public record UserResponse(Long id, String email, String displayName, String createdAt) {
+    public record UserResponse(Long id, String email, String displayName, String platformRole, String createdAt) {
     }
 
     public record AuthResponse(String token, long expiresInSeconds, UserResponse user) {

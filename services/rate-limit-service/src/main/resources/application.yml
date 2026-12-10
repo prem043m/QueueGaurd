@@ -7,13 +7,22 @@ spring:
   application:
     name: rate-limit-service
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:ratelimit_db}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:ratelimit_db}?options=-c%20statement_timeout%3D3000
     username: ${DB_USER:queueguard}
     password: ${DB_PASSWORD:queueguard}
+    hikari:
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:10}
+      minimum-idle: ${HIKARI_MIN_IDLE:2}
+      connection-timeout: ${HIKARI_CONN_TIMEOUT:1500}
+      idle-timeout: ${HIKARI_IDLE_TIMEOUT:600000}
+      max-lifetime: ${HIKARI_MAX_LIFETIME:1800000}
+      leak-detection-threshold: ${HIKARI_LEAK_DETECTION:5000}
   jpa:
     hibernate:
       ddl-auto: update
     open-in-view: false
+    properties:
+      jakarta.persistence.query.timeout: 2000
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -30,6 +39,12 @@ queueguard:
     ban-base-minutes: ${RL_BAN_BASE_MINUTES:1}
     ban-max-minutes: ${RL_BAN_MAX_MINUTES:60}
     strike-decay-sec: ${RL_STRIKE_DECAY_SEC:60}
+    service-auth:
+      gateway-public-key: ${RATE_LIMIT_GATEWAY_PUBLIC_KEY:}
+      monitor-public-key: ${RATE_LIMIT_MONITOR_PUBLIC_KEY:}
+  jwt:
+    secret: ${JWT_SECRET:queueguard-dev-secret-change-me-in-prod-01}
+    ttl-seconds: ${JWT_TTL_SECONDS:86400}
 
 logging:
   level:

@@ -32,7 +32,7 @@ spec:
       containers:
         - name: redis
           image: redis:7-alpine
-          args: ["redis-server", "--appendonly", "yes"]
+          args: ["redis-server", "--appendonly", "yes", "--appendfsync", "always"]
           ports:
             - containerPort: 6379
           volumeMounts:

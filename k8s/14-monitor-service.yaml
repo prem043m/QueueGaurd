@@ -24,10 +24,20 @@ spec:
             - { containerPort: 8085, name: http }
           envFrom:
             - configMapRef: { name: queueguard-config }
-            - secretRef: { name: queueguard-secret }
+            - secretRef: { name: queueguard-runtime }
           env:
             - { name: SERVER_PORT, value: "8085" }
             - { name: DB_NAME, value: monitor_db }
+            - name: RATE_LIMIT_MONITOR_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: queueguard-monitor-signing
+                  key: RATE_LIMIT_MONITOR_PRIVATE_KEY
+            - name: RATE_LIMIT_WORKER_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: queueguard-worker-verification
+                  key: RATE_LIMIT_WORKER_PUBLIC_KEY
           readinessProbe:
             httpGet: { path: /health, port: http }
             initialDelaySeconds: 15

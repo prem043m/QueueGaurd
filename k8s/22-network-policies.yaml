@@ -1,6 +1,4 @@
-# NetworkPolicies: zero-trust east-west traffic.
-# 1) Deny all ingress by default
-# 2) Only open the exact flows the architecture needs
+# Namespace-local ingress isolation. Egress remains open for DNS and service calls.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -10,7 +8,7 @@ spec:
   podSelector: {}
   policyTypes: [Ingress]
 ---
-# The gateway is the only entry point from outside the cluster.
+# Only ingress-nginx and the in-namespace monitor may reach the Gateway.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -21,10 +19,14 @@ spec:
     matchLabels: { app: api-gateway }
   policyTypes: [Ingress]
   ingress:
-    - ports:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+        - podSelector:
+            matchLabels: { app: monitor-service }
+      ports:
         - { protocol: TCP, port: 8080 }
----
-# Microservices only accept traffic from the gateway and the monitor's probes.
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -38,6 +40,9 @@ spec:
     - from:
         - podSelector: { matchLabels: { app: api-gateway } }
         - podSelector: { matchLabels: { app: monitor-service } }
+      ports:
+        - { protocol: TCP, port: 8086 }
+---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -52,6 +57,8 @@ spec:
     - from:
         - podSelector: { matchLabels: { app: api-gateway } }
         - podSelector: { matchLabels: { app: monitor-service } }
+      ports:
+        - { protocol: TCP, port: 8081 }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -60,13 +67,16 @@ metadata:
   namespace: queueguard
 spec:
   podSelector:
-    matchLabels: { app: queue-service }
+    matchLabels:
+      app: queue-service
   policyTypes: [Ingress]
   ingress:
     - from:
         - podSelector: { matchLabels: { app: api-gateway } }
         - podSelector: { matchLabels: { app: worker-service } }
         - podSelector: { matchLabels: { app: monitor-service } }
+      ports:
+        - { protocol: TCP, port: 8082 }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -75,12 +85,15 @@ metadata:
   namespace: queueguard
 spec:
   podSelector:
-    matchLabels: { app: worker-service }
+    matchLabels:
+      app: worker-service
   policyTypes: [Ingress]
   ingress:
     - from:
         - podSelector: { matchLabels: { app: api-gateway } }
         - podSelector: { matchLabels: { app: monitor-service } }
+      ports:
+        - { protocol: TCP, port: 8083 }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -89,12 +102,15 @@ metadata:
   namespace: queueguard
 spec:
   podSelector:
-    matchLabels: { app: rate-limit-service }
+    matchLabels:
+      app: rate-limit-service
   policyTypes: [Ingress]
   ingress:
     - from:
         - podSelector: { matchLabels: { app: api-gateway } }
         - podSelector: { matchLabels: { app: monitor-service } }
+      ports:
+        - { protocol: TCP, port: 8084 }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -108,8 +124,10 @@ spec:
   ingress:
     - from:
         - podSelector: { matchLabels: { app: api-gateway } }
+      ports:
+        - { protocol: TCP, port: 8085 }
 ---
-# Databases: reachable only from inside the namespace (service pods).
+# Databases are reachable only from pods inside this namespace.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -125,6 +143,7 @@ spec:
       ports:
         - { protocol: TCP, port: 5432 }
 ---
+# QMS publishes/consumes outbox events on Redis as well as Queue and Rate Limit.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -138,5 +157,6 @@ spec:
     - from:
         - podSelector: { matchLabels: { app: queue-service } }
         - podSelector: { matchLabels: { app: rate-limit-service } }
+        - podSelector: { matchLabels: { app: queue-management-service } }
       ports:
         - { protocol: TCP, port: 6379 }

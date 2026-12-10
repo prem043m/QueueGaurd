@@ -18,6 +18,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,7 @@ public class QueueService {
 
     private final QueueDefRepository queues;
     private final MessageRepository messages;
+    private final IdempotentMessageInserter messageInserter;
     private final RedisReadyQueue readyQueue;
     private final long visibilityTimeoutMs;
     private final MeterRegistry meterRegistry;
@@ -48,12 +50,14 @@ public class QueueService {
     @Autowired
     public QueueService(QueueDefRepository queues,
                         MessageRepository messages,
+                        IdempotentMessageInserter messageInserter,
                         RedisReadyQueue readyQueue,
                         @Value("${queueguard.visibility-timeout-ms:60000}") long visibilityTimeoutMs,
                         MeterRegistry meterRegistry,
                         Clock clock) {
         this.queues = queues;
         this.messages = messages;
+        this.messageInserter = messageInserter;
         this.readyQueue = readyQueue;
         this.visibilityTimeoutMs = visibilityTimeoutMs;
         this.meterRegistry = meterRegistry;
@@ -76,9 +80,17 @@ public class QueueService {
                         MessageRepository messages,
                         RedisReadyQueue readyQueue,
                         long visibilityTimeoutMs,
+                        MeterRegistry meterRegistry,
+                        Clock clock) {
+        this(queues, messages, new IdempotentMessageInserter(messages), readyQueue, visibilityTimeoutMs, meterRegistry, clock);
+    }
+
+    public QueueService(QueueDefRepository queues,
+                        MessageRepository messages,
+                        RedisReadyQueue readyQueue,
+                        long visibilityTimeoutMs,
                         MeterRegistry meterRegistry) {
-        this(queues, messages, readyQueue, visibilityTimeoutMs, meterRegistry,
-                Clock.systemUTC());
+        this(queues, messages, readyQueue, visibilityTimeoutMs, meterRegistry, Clock.systemUTC());
     }
 
     // ------------------------------------------------------------------ queues
@@ -127,7 +139,6 @@ public class QueueService {
 
     // ------------------------------------------------------------------ messages
 
-    @Transactional
     public EnqueueResponse enqueue(String queueName, EnqueueRequest req) {
         return measure("enqueue", () -> enqueueMessage(queueName, req));
     }
@@ -137,7 +148,7 @@ public class QueueService {
 
         String idemKey = req.idempotencyKey();
         if (idemKey != null && !idemKey.isBlank()) {
-            Optional<Message> existing = messages.findByQueueNameAndIdempotencyKey(queueName, idemKey);
+            Optional<Message> existing = messageInserter.findExisting(queueName, idemKey);
             if (existing.isPresent()) {
                 count("queueguard.queue.messages", "result", "duplicate_enqueue");
                 return new EnqueueResponse(existing.get().getId(), true, queueName, existing.get().getStatus().name());
@@ -155,12 +166,26 @@ public class QueueService {
         long delayMs = req.delayMs() == null ? 0 : Math.max(0, req.delayMs());
         Instant readyAt = Instant.now().plusMillis(delayMs);
         msg.setNextAttemptAt(readyAt);
-        messages.save(msg);
 
-        readyQueue.push(queueName, msg.getId(), msg.getPriority(), readyAt);
-        log.info("Enqueued message {} on {} (priority={}, delayMs={})", msg.getId(), queueName, msg.getPriority(), delayMs);
+        Message savedMsg;
+        try {
+            savedMsg = messageInserter.insert(msg);
+        } catch (DataIntegrityViolationException ex) {
+            if (idemKey != null && !idemKey.isBlank()) {
+                log.info("Concurrent insert race detected on idempotency key '{}' for queue '{}', reading existing record", idemKey, queueName);
+                Optional<Message> existing = messageInserter.findExisting(queueName, idemKey);
+                if (existing.isPresent()) {
+                    count("queueguard.queue.messages", "result", "duplicate_enqueue_race_resolved");
+                    return new EnqueueResponse(existing.get().getId(), true, queueName, existing.get().getStatus().name());
+                }
+            }
+            throw ex;
+        }
+
+        readyQueue.push(queueName, savedMsg.getId(), savedMsg.getPriority(), readyAt);
+        log.info("Enqueued message {} on {} (priority={}, delayMs={})", savedMsg.getId(), queueName, savedMsg.getPriority(), delayMs);
         count("queueguard.queue.messages", "result", "enqueued");
-        return new EnqueueResponse(msg.getId(), false, queueName, "PENDING");
+        return new EnqueueResponse(savedMsg.getId(), false, queueName, "PENDING");
     }
 
     /**

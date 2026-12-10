@@ -11,6 +11,7 @@ data:
     CREATE DATABASE ratelimit_db;
     CREATE DATABASE monitor_db;
     CREATE DATABASE gateway_db;
+    CREATE DATABASE qms_db;
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -49,19 +50,27 @@ spec:
           ports:
             - containerPort: 5432
           env:
-            - { name: POSTGRES_USER, value: queueguard }
-            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: queueguard-secret, key: DB_PASSWORD } } }
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: queueguard-runtime
+                  key: DB_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: queueguard-runtime
+                  key: DB_PASSWORD
             - { name: POSTGRES_DB, value: postgres }
             - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
           volumeMounts:
             - { name: data, mountPath: /var/lib/postgresql/data }
             - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
           readinessProbe:
-            exec: { command: ["pg_isready", "-U", "queueguard"] }
+            exec: { command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d postgres"] }
             initialDelaySeconds: 5
             periodSeconds: 5
           livenessProbe:
-            exec: { command: ["pg_isready", "-U", "queueguard"] }
+            exec: { command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d postgres"] }
             initialDelaySeconds: 20
             periodSeconds: 10
           resources:

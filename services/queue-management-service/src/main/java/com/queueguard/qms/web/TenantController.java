@@ -1,7 +1,8 @@
 package com.queueguard.qms.web;
-import com.queueguard.common.dto.ApiResponse; import com.queueguard.qms.dto.QmsDtos.*; import com.queueguard.qms.security.JwtIdentityFilter; import com.queueguard.qms.service.TenantService; import jakarta.validation.Valid; import org.springframework.web.bind.annotation.*; import java.util.List;
+import com.queueguard.common.dto.ApiResponse; import com.queueguard.common.exception.ForbiddenException; import com.queueguard.qms.dto.QmsDtos.*; import com.queueguard.qms.security.JwtIdentityFilter; import com.queueguard.qms.service.TenantService; import jakarta.validation.Valid; import org.springframework.web.bind.annotation.*; import java.util.List;
 @RestController @RequestMapping("/v1") public class TenantController {
  private final TenantService service; public TenantController(TenantService s){service=s;}
+ @GetMapping("/admin/organizations") public ApiResponse<List<OrganizationView>> adminList(@RequestAttribute(name = JwtIdentityFilter.PLATFORM_ROLE, required = false) String role, @RequestParam(required = false) String q){if(!"PLATFORM_ADMIN".equals(role))throw new ForbiddenException("PLATFORM_ADMIN role required");return ApiResponse.ok(service.adminList(q));}
  @PostMapping("/organizations") public ApiResponse<OrganizationView> create(@RequestAttribute(JwtIdentityFilter.USER_ID) Long u,@Valid @RequestBody CreateOrganizationRequest r){return ApiResponse.ok("Organization created",service.onboard(u,r));}
  @GetMapping("/organizations/{id}") public ApiResponse<OrganizationView> get(@RequestAttribute(JwtIdentityFilter.USER_ID) Long u,@PathVariable Long id){return ApiResponse.ok(service.organization(u,id));}
  @GetMapping("/organizations/mine") public ApiResponse<List<MembershipView>> mine(@RequestAttribute(JwtIdentityFilter.USER_ID) Long u){return ApiResponse.ok(service.mine(u));}
