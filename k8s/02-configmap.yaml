@@ -49,9 +49,9 @@ data:
   APP_VERSION: "1.0.0"
   TRACING_SAMPLING_PROBABILITY: "1.0"
   MANAGEMENT_SERVER_PORT: "9090"
-  OTEL_SDK_DISABLED: "true"
+  OTEL_SDK_DISABLED: "false"
   MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
-  # No MANAGEMENT_OTLP_TRACING_ENDPOINT is configured; without it Boot does not create an OTLP span exporter.
+  MANAGEMENT_OTLP_TRACING_ENDPOINT: "http://otel-collector:4318/v1/traces"
 
   # ---- QMS outbox ----
   OUTBOX_STREAM_KEY: "qg:qms:outbox"

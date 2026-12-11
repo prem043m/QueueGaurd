@@ -24,7 +24,7 @@ You need **2 PowerShell terminals**:
 - **Terminal 1:** Keeps `kubectl port-forward` open to the Kubernetes `api-gateway` (`localhost:8080`). *(Or if you run `npm run dev` for the React UI too, open a 3rd terminal for the frontend.)*
 - **Terminal 2:** Runs your demo commands (`kubectl`, `psql`, `curl`/`Invoke-RestMethod`) in front of your sir.
 
-*(Before the demo, make sure you are on Minikube: `minikube start`, build images into Minikube via `& minikube -p minikube docker-env --shell powershell | Invoke-Expression`, apply `k8s/`, and wait until `kubectl get pods -n queueguard` shows all pods `Running` `1/1`.)*
+*(Before the demo, make sure your Kubernetes cluster is running (`minikube start --memory=10240 --cpus=4` or Docker Desktop Kubernetes), deploy the core stack via `./scripts/deploy-minikube.sh`, and deploy the Kubernetes observability stack via `pwsh -NoProfile -File .\scripts\deploy-observability-k8s.ps1`. Wait until `kubectl get pods -n queueguard` shows all pods `Running` `1/1`.)*
 
 ---
 
@@ -34,6 +34,7 @@ You need **2 PowerShell terminals**:
 ```powershell
 kubectl port-forward -n queueguard service/api-gateway 8080:80
 ```
+*(For Grafana at `http://localhost:3000`: on Docker Desktop Kubernetes or `minikube tunnel`, the `grafana` `LoadBalancer` binds `localhost:3000` automatically; otherwise run `kubectl port-forward -n queueguard service/grafana 3000:3000` in another tab. For the React UI, run `cd frontend && npm run dev` -> `http://localhost:5173`.)*
 
 #### In Terminal 2 (Run Each Section Live for Your Sir)
 
@@ -120,3 +121,32 @@ Invoke-RestMethod -Method Get -Uri "http://localhost:8080/v1/organizations/mine"
    kubectl scale deployment/rate-limit-service -n queueguard --replicas=1
    ```
 **What to point out:** Even with `rate-limit-service` at `0` replicas, `api-gateway` catches the failure, activates its local fallback rate limiter / Resilience4j circuit breaker, and `auth-service` + `queue-management-service` **continue serving requests** without crashing.
+
+---
+
+#### Demo 6 — Kubernetes Observability (Prometheus, Grafana, Loki, Tempo)
+Show the full observability stack running natively inside the `queueguard` namespace ([k8s/30-observability.yaml](k8s/30-observability.yaml)):
+1. **Verify all observability pods are `1/1 Running`:**
+   ```powershell
+   kubectl get pods -n queueguard -l "app in (prometheus,grafana,loki,tempo,otel-collector,alloy)"
+   ```
+2. **Verify Prometheus is scraping all 7 microservices on `:9090/actuator/prometheus`:**
+   ```powershell
+   $t = kubectl -n queueguard exec deploy/prometheus -- wget -qO- "http://localhost:9090/api/v1/targets" | ConvertFrom-Json
+   $t.data.activeTargets | ForEach-Object { "$($_.labels.app): $($_.health)" }
+   ```
+3. **Open Grafana** at `http://localhost:3000` to show the provisioned QueueGuard dashboards (Prometheus metrics, Loki pod logs collected by Alloy, and distributed OTLP traces in Tempo).
+
+---
+
+#### Demo 7 — Scaling Up, Scaling Down & Self-Healing
+```powershell
+# Scale worker-service up to 4 pods, then back down to 2
+kubectl scale deployment/worker-service -n queueguard --replicas=4
+kubectl get pods -n queueguard -l app=worker-service
+kubectl scale deployment/worker-service -n queueguard --replicas=2
+
+# View HorizontalPodAutoscaler & live pod resource usage
+kubectl get hpa -n queueguard
+kubectl top pods -n queueguard
+```
