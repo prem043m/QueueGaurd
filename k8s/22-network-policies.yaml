@@ -160,3 +160,110 @@ spec:
         - podSelector: { matchLabels: { app: queue-management-service } }
       ports:
         - { protocol: TCP, port: 6379 }
+---
+# ---- Observability stack ingress policies ----
+# Allow Prometheus to scrape /actuator/prometheus on port 9090 of all app pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-prometheus-scrape
+  namespace: queueguard
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: prometheus } }
+      ports:
+        - { protocol: TCP, port: 9090 }
+---
+# Allow all QueueGuard pods to send OTLP traces to otel-collector.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-otel-collector-otlp
+  namespace: queueguard
+spec:
+  podSelector:
+    matchLabels: { app: otel-collector }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - { protocol: TCP, port: 4317 }
+        - { protocol: TCP, port: 4318 }
+---
+# Allow otel-collector -> tempo (4317) and grafana -> tempo (3200).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-tempo-internal
+  namespace: queueguard
+spec:
+  podSelector:
+    matchLabels: { app: tempo }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: otel-collector } }
+      ports:
+        - { protocol: TCP, port: 4317 }
+        - { protocol: TCP, port: 4318 }
+    - from:
+        - podSelector: { matchLabels: { app: grafana } }
+      ports:
+        - { protocol: TCP, port: 3200 }
+---
+# Allow alloy -> loki and grafana -> loki (3100).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-loki-internal
+  namespace: queueguard
+spec:
+  podSelector:
+    matchLabels: { app: loki }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: alloy } }
+        - podSelector: { matchLabels: { app: grafana } }
+      ports:
+        - { protocol: TCP, port: 3100 }
+---
+# Allow grafana and tempo (remote_write) to reach prometheus (9090).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-prometheus-internal
+  namespace: queueguard
+spec:
+  podSelector:
+    matchLabels: { app: prometheus }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: grafana } }
+        - podSelector: { matchLabels: { app: tempo } }
+      ports:
+        - { protocol: TCP, port: 9090 }
+---
+# Allow ingress-nginx and in-namespace access to Grafana (3000).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-grafana-internal
+  namespace: queueguard
+spec:
+  podSelector:
+    matchLabels: { app: grafana }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+        - podSelector: {}
+      ports:
+        - { protocol: TCP, port: 3000 }

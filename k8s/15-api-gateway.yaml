@@ -11,6 +11,10 @@ spec:
   template:
     metadata:
       labels: { app: api-gateway }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/actuator/prometheus"
+        prometheus.io/port: "9090"
     spec:
       securityContext:
         runAsNonRoot: true
@@ -22,6 +26,7 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - { containerPort: 8080, name: http }
+            - { containerPort: 9090, name: management }
           envFrom:
             - configMapRef: { name: queueguard-config }
             - secretRef: { name: queueguard-runtime }

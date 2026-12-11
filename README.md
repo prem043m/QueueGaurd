@@ -47,7 +47,7 @@ python3 scripts/attack_sim.py                 # single-IP attack -> throttled & 
 ## Deploy on Minikube (Kubernetes)
 
 ```bash
-minikube start --memory=8192 --cpus=4
+minikube start --memory=6872 --cpus=4
 pwsh -File .\scripts\setup-local-secrets.ps1 -GenerateJwtSecret
 pwsh -File .\scripts\verify-developer-config.ps1
 ```
@@ -62,9 +62,15 @@ for image in queueguard/api-gateway:1.0.0 queueguard/auth-service:1.0.0 \
   queueguard/queue-management-service:1.0.0; do minikube image load "$image"; done
 minikube addons enable ingress
 ./scripts/deploy-minikube.sh
+pwsh -NoProfile -File .\scripts\deploy-observability-k8s.ps1
 ```
 
-The deploy helper validates `.env`, enables the Ingress and metrics-server addons, creates runtime, per-key service-auth, and self-signed TLS Secrets, applies the Ingress and policies, and ensures all seven databases exist even on an already-initialized Postgres volume. Add the Minikube IP and `queueguard.local` to the Windows hosts file, then open `https://queueguard.local` (the generated lab certificate is self-signed). Follow the [Minikube rubric verification steps](docs/DEVELOPER_SETUP_AND_CONFIGURATION_GUIDE.md#kubernetesminikube-lab-deployment-and-rubric-checks) before the demonstration.
+The deploy helper validates `.env`, enables the Ingress and metrics-server addons, creates runtime, per-key service-auth, and self-signed TLS Secrets, applies the Ingress and policies, and ensures all seven databases exist even on an already-initialized Postgres volume. `deploy-observability-k8s.ps1` deploys Prometheus, Grafana (`LoadBalancer` on port `3000`), Loki, Tempo, OpenTelemetry Collector, and Grafana Alloy into the `queueguard` namespace and enables OTLP tracing in `k8s/02-configmap.yaml`.
+
+To access the services locally on Docker Desktop Kubernetes or Minikube (`minikube tunnel`):
+- **Grafana**: `http://localhost:3000` (or `kubectl -n queueguard port-forward svc/grafana 3000:3000`)
+- **API Gateway / Frontend dev proxy**: `kubectl -n queueguard port-forward svc/api-gateway 8080:80` (then `cd frontend && npm run dev` at `http://localhost:5173`)
+- **Ingress**: Add the Minikube IP and `queueguard.local` to the Windows hosts file, then open `https://queueguard.local` (the generated lab certificate is self-signed). Follow the [Minikube rubric verification steps](docs/DEVELOPER_SETUP_AND_CONFIGURATION_GUIDE.md#kubernetesminikube-lab-deployment-and-rubric-checks) before the demonstration.
 
 ---
 
